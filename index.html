@@ -70,6 +70,12 @@
         <div id="lista-stickers" class="iconos" role="group" aria-labelledby="titulo-stickers"></div>
         <p class="nota" data-para="compu">Haz clic en uno para ponerlo. Arrástralo para moverlo, y usa el círculo de su esquina para girarlo y cambiar su tamaño.</p>
         <p class="nota" data-para="iphone android">Toca uno para ponerlo. Para mover uno que ya pusiste, tócalo primero y luego arrástralo.</p>
+
+        <h3 id="titulo-mis-stickers">Mis stickers</h3>
+        <input id="campo-sticker" type="file" accept="image/*" multiple hidden>
+        <div id="mis-stickers" class="mis-stickers" role="group" aria-labelledby="titulo-mis-stickers"></div>
+        <button id="btn-subir-sticker" class="boton" type="button">Subir imágenes</button>
+        <p id="aviso-sticker" class="aviso" role="alert"></p>
       </section>
 
       <!-- Solo se ve cuando la hoja elegida es un mes -->
@@ -99,6 +105,12 @@
       <div>
         <label for="sticker-giro">Girar</label>
         <input id="sticker-giro" type="range" min="-180" max="180" step="1">
+      </div>
+      <!-- Solo para las imágenes que subiste -->
+      <div id="opciones-propio" class="opciones-propio">
+        <button class="boton" type="button" data-forma="original">Original</button>
+        <button class="boton" type="button" data-forma="circulo">Círculo</button>
+        <label><input id="sticker-borde" type="checkbox"> Borde blanco</label>
       </div>
       <button id="btn-borrar-sticker" class="boton" type="button">Borrar sticker</button>
       <button id="btn-listo-sticker" class="boton" type="button">Listo</button>
@@ -159,6 +171,16 @@
     <div class="dialogo-botones">
       <button id="btn-cancelar-quitar" class="boton" type="button">Cancelar</button>
       <button id="btn-confirmar-quitar" class="boton-principal" type="button">Quitar foto</button>
+    </div>
+  </dialog>
+
+  <!-- CONFIRMAR antes de borrar una imagen de "Mis stickers" -->
+  <dialog id="dialogo-sticker" class="dialogo" aria-labelledby="titulo-borrar-sticker">
+    <h2 id="titulo-borrar-sticker">¿Borrar de Mis stickers?</h2>
+    <p id="texto-borrar-sticker"></p>
+    <div class="dialogo-botones">
+      <button id="btn-cancelar-sticker" class="boton" type="button">Cancelar</button>
+      <button id="btn-confirmar-sticker" class="boton-principal" type="button">Borrar</button>
     </div>
   </dialog>
 

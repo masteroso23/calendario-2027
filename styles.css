@@ -401,10 +401,12 @@ body {
   pointer-events: auto;
 }
 
-.sticker svg {
+.sticker svg,
+.sticker img {
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
 /* Orilla blanca, como la de una calcomanía recortada */
@@ -775,6 +777,78 @@ body {
 
   #lista-stickers button { background: #f1edf0; }
 
+  .editor h3 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  .mis-stickers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .mis-stickers:not(:empty) { margin-bottom: 0.6rem; }
+
+  .mi-sticker { position: relative; }
+
+  .poner-sticker {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0.4rem;
+    background: #f1edf0;
+  }
+
+  .poner-sticker img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .quitar-sticker {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.35rem;
+    width: 1.75rem;
+    min-height: 1.75rem;
+    padding: 0;
+    border-color: #b9a9b2;
+    border-radius: 50%;
+    background: #fff;
+    line-height: 1;
+  }
+
+  .opciones-propio {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0.35rem;
+    align-items: center;
+  }
+
+  .opciones-propio button { padding: 0.4rem 0.5rem; }
+
+  .opciones-propio button[aria-pressed="true"] {
+    border-color: var(--acento);
+    box-shadow: inset 0 0 0 1px var(--acento);
+  }
+
+  .opciones-propio label {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  input[type="checkbox"] {
+    width: 1.2rem;
+    height: 1.2rem;
+    margin: 0;
+    accent-color: var(--acento);
+  }
+
   .controles-sticker {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -964,6 +1038,25 @@ body {
     box-shadow: 0 -4px 20px rgb(51 32 42 / 0.2);
   }
   .dialogo { padding: 1.25rem; }
+}
+
+/* Celular acostado: la barra del sticker más baja, para no taparlo */
+@media screen and (max-height: 500px) {
+  .controles-sticker {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+    padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  }
+
+  .controles-sticker > div:not(.opciones-propio) {
+    display: flex;
+    flex: 1 0 40%;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .controles-sticker > .boton { flex: 1; }
 }
 
 /* =========================================================

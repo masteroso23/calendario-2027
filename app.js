@@ -132,7 +132,15 @@ const STICKERS = {
 // Medidas en pulgadas. El margen de arriba es el mismo de styles.css;
 // los otros evitan la orilla que las impresoras caseras no alcanzan.
 const ZONA_STICKERS = { izquierda: 0.35, derecha: 8.15, arriba: 0.75, abajo: 10.65 };
+// El tamaño es el del lado más largo.
 const TAMANO_STICKER = { minimo: 0.5, inicial: 1.2, maximo: 4 };
+
+// Una imagen propia se guarda a 1000 píxeles: impresa a 4 pulgadas, el
+// tamaño máximo, da 250 puntos por pulgada.
+const STICKER_MAXIMO = 1000;
+
+// Grosor del borde blanco, respecto al lado de la imagen.
+const BORDE_STICKER = 0.045;
 
 // Formas de resaltar un día. "" es un día normal.
 const RESALTES = { "": "Normal", color: "Color", corazon: "Corazón" };
@@ -173,8 +181,13 @@ const estado = {
   // x, y: posición de 0 a 1; 0.5 es el centro.
   fotos: NOMBRES_HOJAS.map(() => Array(MAXIMO_FOTOS).fill(null)),
 
+  // Imágenes que subiste: { id, archivo, ancho, alto }.
+  // archivo: los bytes de un PNG, que conserva la transparencia.
+  misStickers: [],
+
   // Una lista por hoja. Cada sticker es { tipo, x, y, tamano, giro };
   // x, y es su centro, en pulgadas desde la esquina de la hoja.
+  // Si es una imagen tuya, tipo es su id y además lleva { forma, borde }.
   stickers: NOMBRES_HOJAS.map(() => []),
 
   // Ejemplo: "2027-02-14": { texto: "Cena", icono: "💕", resalte: "corazon" }
@@ -339,6 +352,7 @@ function dibujarTodo() {
   dibujarPortada();
   estado.fotos.forEach((_, numero) => dibujarFotos(numero));
   estado.stickers.forEach((_, numero) => dibujarStickers(numero));
+  dibujarMisStickers();
   document.querySelectorAll(".dia").forEach((casilla) => dibujarFecha(casilla.dataset.fecha));
   actualizarPanel();
 }
@@ -457,8 +471,8 @@ function acomodarFoto(numero, espacio) {
    ========================================================= */
 const elegirFoto = () => buscar("campo-foto").click();
 
-// Abre la foto y crea una copia JPG de máximo 2400 píxeles por lado.
-async function prepararFoto(archivo) {
+// Abre una imagen y la copia en un lienzo, reducida si es muy grande.
+async function abrirReducida(archivo, maximo, fondo) {
   const direccion = URL.createObjectURL(archivo);
   try {
     const imagen = new Image();
@@ -466,32 +480,46 @@ async function prepararFoto(archivo) {
     await imagen.decode(); // falla si el navegador no puede abrirla
 
     const { naturalWidth, naturalHeight } = imagen;
-    const reduccion = Math.min(1, FOTO_MAXIMO / Math.max(naturalWidth, naturalHeight));
+    if (!naturalWidth || !naturalHeight) throw new Error("Imagen sin tamaño");
+    const reduccion = Math.min(1, maximo / Math.max(naturalWidth, naturalHeight));
     const lienzo = crear("canvas");
     lienzo.width = Math.max(1, Math.round(naturalWidth * reduccion));
     lienzo.height = Math.max(1, Math.round(naturalHeight * reduccion));
 
     const pincel = lienzo.getContext("2d");
-    pincel.fillStyle = "#fff"; // fondo para imágenes transparentes
-    pincel.fillRect(0, 0, lienzo.width, lienzo.height);
+    if (fondo) {
+      pincel.fillStyle = fondo;
+      pincel.fillRect(0, 0, lienzo.width, lienzo.height);
+    }
     pincel.imageSmoothingQuality = "high";
     pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-
-    const copia = await new Promise((listo) => lienzo.toBlob(listo, "image/jpeg", 0.92));
-    if (!copia) throw new Error("No se pudo crear la copia");
-    return {
-      // Se guardan los bytes sueltos porque Safari, en modo privado, no
-      // puede guardar archivos completos.
-      archivo: await copia.arrayBuffer(),
-      ancho: lienzo.width,
-      alto: lienzo.height,
-      zoom: 1,
-      x: 0.5,
-      y: 0.5,
-    };
+    return lienzo;
   } finally {
     URL.revokeObjectURL(direccion);
   }
+}
+
+async function lienzoAArchivo(lienzo, tipo, calidad) {
+  const archivo = await new Promise((listo) => lienzo.toBlob(listo, tipo, calidad));
+  if (!archivo) throw new Error("No se pudo crear la copia");
+  return archivo;
+}
+
+// Crea una copia JPG de máximo 2400 píxeles por lado. Las fotos llevan
+// fondo blanco, porque JPG no tiene transparencia.
+async function prepararFoto(archivo) {
+  const lienzo = await abrirReducida(archivo, FOTO_MAXIMO, "#fff");
+  const copia = await lienzoAArchivo(lienzo, "image/jpeg", 0.92);
+  return {
+    // Se guardan los bytes sueltos porque Safari, en modo privado, no
+    // puede guardar archivos completos.
+    archivo: await copia.arrayBuffer(),
+    ancho: lienzo.width,
+    alto: lienzo.height,
+    zoom: 1,
+    x: 0.5,
+    y: 0.5,
+  };
 }
 
 function mensajeFotoFallida(archivo) {
@@ -752,6 +780,24 @@ const dibujoSticker = ({ dibujo, alto = 100 }) =>
 const capaStickers = (numero) => hojaNumero(numero).querySelector(".stickers");
 const datosStickerActivo = () => estado.stickers[hojaActiva][stickerActivo];
 
+const buscarPropio = (tipo) => estado.misStickers.find(({ id }) => id === tipo);
+
+// Ancho y alto del sticker en la hoja, en pulgadas y sin girar.
+function medidasSticker(sticker) {
+  const propio = buscarPropio(sticker.tipo);
+  let ancho = 100;
+  let alto = 100;
+  if (!propio) {
+    alto = STICKERS[sticker.tipo].alto ?? 100;
+  } else if (sticker.forma === "original") {
+    const borde = sticker.borde ? 2 * BORDE_STICKER * Math.max(propio.ancho, propio.alto) : 0;
+    ancho = propio.ancho + borde;
+    alto = propio.alto + borde;
+  }
+  const escala = sticker.tamano / Math.max(ancho, alto);
+  return { ancho: ancho * escala, alto: alto * escala };
+}
+
 // Mantiene el sticker completo dentro de su zona, también si está girado.
 function limitarSticker(sticker) {
   const { minimo, maximo } = TAMANO_STICKER;
@@ -760,22 +806,21 @@ function limitarSticker(sticker) {
   sticker.tamano = entre(sticker.tamano, minimo, maximo);
 
   // Mitad del ancho y del alto que ocupa ya girado.
-  const ancho = sticker.tamano / 2;
-  const alto = ancho * (STICKERS[sticker.tipo].alto ?? 100) / 100;
+  const { ancho, alto } = medidasSticker(sticker);
   const giro = sticker.giro * Math.PI / 180;
   const [seno, coseno] = [Math.abs(Math.sin(giro)), Math.abs(Math.cos(giro))];
-  const mitadX = ancho * coseno + alto * seno;
-  const mitadY = ancho * seno + alto * coseno;
+  const mitadX = (ancho * coseno + alto * seno) / 2;
+  const mitadY = (ancho * seno + alto * coseno) / 2;
   sticker.x = entre(sticker.x, izquierda + mitadX, derecha - mitadX);
   sticker.y = entre(sticker.y, arriba + mitadY, abajo - mitadY);
 }
 
 function colocarSticker(elemento, sticker) {
   limitarSticker(sticker);
-  const alto = sticker.tamano * (STICKERS[sticker.tipo].alto ?? 100) / 100;
-  elemento.style.width = `${sticker.tamano}in`;
+  const { ancho, alto } = medidasSticker(sticker);
+  elemento.style.width = `${ancho}in`;
   elemento.style.height = `${alto}in`;
-  elemento.style.left = `${sticker.x - sticker.tamano / 2}in`;
+  elemento.style.left = `${sticker.x - ancho / 2}in`;
   elemento.style.top = `${sticker.y - alto / 2}in`;
   elemento.style.transform = `rotate(${sticker.giro}deg)`;
 }
@@ -784,8 +829,10 @@ function dibujarStickers(numero) {
   capaStickers(numero).replaceChildren(...estado.stickers[numero].map((sticker, i) => {
     const elemento = crear("button", "sticker");
     elemento.type = "button";
-    elemento.setAttribute("aria-label", `Sticker: ${STICKERS[sticker.tipo].nombre}`);
-    elemento.innerHTML = dibujoSticker(STICKERS[sticker.tipo]);
+    const propio = buscarPropio(sticker.tipo);
+    elemento.setAttribute("aria-label", `Sticker: ${propio ? "imagen propia" : STICKERS[sticker.tipo].nombre}`);
+    if (propio) elemento.append(imagenPropia(propio, sticker.forma, sticker.borde));
+    else elemento.innerHTML = dibujoSticker(STICKERS[sticker.tipo]);
     const asa = crear("span", "sticker-asa");
     elemento.append(asa);
     colocarSticker(elemento, sticker);
@@ -808,9 +855,15 @@ function elegirSticker(indice) {
 }
 
 function actualizarControlesSticker() {
-  const { tamano, giro } = datosStickerActivo();
+  const { tipo, tamano, giro, forma, borde } = datosStickerActivo();
   buscar("sticker-tamano").value = tamano;
   buscar("sticker-giro").value = giro;
+
+  buscar("opciones-propio").hidden = !buscarPropio(tipo);
+  buscar("opciones-propio").querySelectorAll("[data-forma]").forEach((boton) => {
+    boton.setAttribute("aria-pressed", boton.dataset.forma === forma);
+  });
+  buscar("sticker-borde").checked = Boolean(borde);
 }
 
 // Se llama después de cambiar los datos del sticker elegido.
@@ -828,6 +881,7 @@ function agregarSticker(tipo) {
     y: 2.6 + (lista.length % 3) * 0.4,
     tamano: TAMANO_STICKER.inicial,
     giro: 0,
+    ...(buscarPropio(tipo) && { forma: "original", borde: true }),
   });
   dibujarStickers(hojaActiva);
   elegirSticker(lista.length - 1);
@@ -899,6 +953,161 @@ function crearListaStickers() {
   });
 }
 
+// --- Mis stickers: imágenes que subes ---
+let stickerPorBorrar = "";
+
+// Imágenes ya preparadas con su forma y su borde. Se crean una vez y se
+// comparten entre todas las hojas, para gastar menos memoria.
+const variantes = new Map();
+
+function imagenPropia(propio, forma, borde) {
+  const clave = `${propio.id}|${forma}|${Boolean(borde)}`;
+  if (!variantes.has(clave)) variantes.set(clave, crearVariante(propio, forma, borde));
+  const imagen = crear("img");
+  imagen.alt = "";
+  variantes.get(clave).then((direccion) => { imagen.src = direccion; }, () => {});
+  return imagen;
+}
+
+// El borde y el círculo se dibujan en la propia imagen, y no con efectos
+// de CSS, para que en el PDF salgan nítidos e iguales a la pantalla.
+async function crearVariante({ archivo, ancho, alto }, forma, borde) {
+  const original = new Blob([archivo], { type: "image/png" });
+  if (forma === "original" && !borde) return URL.createObjectURL(original);
+
+  const imagen = await abrirReducida(original, STICKER_MAXIMO);
+  const lienzo = crear("canvas");
+  const pincel = lienzo.getContext("2d");
+
+  if (forma === "circulo") {
+    // Se usa el cuadrado del centro de la imagen.
+    const lado = Math.min(ancho, alto);
+    const orilla = borde ? BORDE_STICKER * lado : 0;
+    lienzo.width = lienzo.height = Math.round(lado + 2 * orilla);
+    const centro = lienzo.width / 2;
+    if (borde) {
+      pincel.fillStyle = "#fff";
+      pincel.arc(centro, centro, centro, 0, 2 * Math.PI);
+      pincel.fill();
+      pincel.beginPath();
+    }
+    pincel.arc(centro, centro, centro - orilla, 0, 2 * Math.PI);
+    pincel.clip();
+    pincel.drawImage(imagen, centro - ancho / 2, centro - alto / 2);
+  } else {
+    const orilla = BORDE_STICKER * Math.max(ancho, alto);
+    lienzo.width = Math.round(ancho + 2 * orilla);
+    lienzo.height = Math.round(alto + 2 * orilla);
+
+    // Silueta blanca de la imagen, repetida alrededor: así el borde
+    // sigue el contorno aunque el fondo sea transparente.
+    const silueta = crear("canvas");
+    silueta.width = ancho;
+    silueta.height = alto;
+    const pincelSilueta = silueta.getContext("2d");
+    pincelSilueta.drawImage(imagen, 0, 0);
+    pincelSilueta.globalCompositeOperation = "source-in";
+    pincelSilueta.fillStyle = "#fff";
+    pincelSilueta.fillRect(0, 0, ancho, alto);
+    const vueltas = 48;
+    for (let i = 0; i < vueltas; i++) {
+      const angulo = i / vueltas * 2 * Math.PI;
+      pincel.drawImage(silueta, orilla + orilla * Math.cos(angulo), orilla + orilla * Math.sin(angulo));
+    }
+    pincel.drawImage(silueta, orilla, orilla);
+    pincel.drawImage(imagen, orilla, orilla);
+  }
+  return URL.createObjectURL(await lienzoAArchivo(lienzo, "image/png"));
+}
+
+function dibujarMisStickers() {
+  buscar("mis-stickers").replaceChildren(...estado.misStickers.map((propio, i) => {
+    const caja = crear("div", "mi-sticker");
+    const poner = crear("button", "poner-sticker");
+    poner.type = "button";
+    poner.setAttribute("aria-label", `Agregar mi sticker ${i + 1}`);
+    poner.append(imagenPropia(propio, "original", false));
+    poner.addEventListener("click", () => agregarSticker(propio.id));
+
+    const quitar = crear("button", "quitar-sticker", "×");
+    quitar.type = "button";
+    quitar.setAttribute("aria-label", `Borrar mi sticker ${i + 1}`);
+    quitar.addEventListener("click", () => preguntarBorrarPropio(propio.id));
+    caja.append(poner, quitar);
+    return caja;
+  }));
+}
+
+async function recibirStickers() {
+  const campo = buscar("campo-sticker");
+  const boton = buscar("btn-subir-sticker");
+  const archivos = [...campo.files];
+  if (!archivos.length) return;
+  boton.disabled = campo.disabled = true;
+  boton.textContent = "Abriendo…";
+  buscar("aviso-sticker").textContent = "";
+
+  // De una en una, para no llenar la memoria.
+  const fallas = [];
+  for (const archivo of archivos) {
+    try {
+      const lienzo = await abrirReducida(archivo, STICKER_MAXIMO);
+      const copia = await lienzoAArchivo(lienzo, "image/png");
+      estado.misStickers.push({
+        id: `propio-${Date.now()}-${estado.misStickers.length}`,
+        archivo: await copia.arrayBuffer(),
+        ancho: lienzo.width,
+        alto: lienzo.height,
+      });
+      dibujarMisStickers();
+      programarGuardado();
+    } catch {
+      fallas.push(mensajeFotoFallida(archivo));
+    }
+  }
+
+  buscar("aviso-sticker").textContent = fallas.join(" ");
+  campo.value = "";
+  boton.disabled = campo.disabled = false;
+  boton.textContent = "Subir imágenes";
+}
+
+function preguntarBorrarPropio(id) {
+  stickerPorBorrar = id;
+  const hojas = NOMBRES_HOJAS.filter((_, numero) =>
+    estado.stickers[numero].some(({ tipo }) => tipo === id));
+  buscar("texto-borrar-sticker").textContent = hojas.length
+    ? `También se quitará de donde lo usaste: ${hojas.join(", ")}. No se puede deshacer.`
+    : "No lo usaste en ninguna hoja. No se puede deshacer.";
+  buscar("dialogo-sticker").showModal();
+}
+
+function borrarPropio() {
+  const id = stickerPorBorrar;
+  buscar("dialogo-sticker").close();
+  estado.misStickers = estado.misStickers.filter((propio) => propio.id !== id);
+  estado.stickers = estado.stickers.map((lista) => lista.filter(({ tipo }) => tipo !== id));
+
+  elegirSticker(-1);
+  estado.stickers.forEach((_, numero) => dibujarStickers(numero));
+  dibujarMisStickers();
+  programarGuardado();
+
+  // Libera la memoria de sus imágenes ya preparadas.
+  [...variantes.keys()].filter((clave) => clave.startsWith(`${id}|`)).forEach((clave) => {
+    variantes.get(clave).then(URL.revokeObjectURL, () => {});
+    variantes.delete(clave);
+  });
+}
+
+// Cambia la forma o el borde del sticker elegido.
+function cambiarPropio(cambio) {
+  Object.assign(datosStickerActivo(), cambio);
+  dibujarStickers(hojaActiva);
+  elegirSticker(stickerActivo);
+  programarGuardado();
+}
+
 /* =========================================================
    10. COLORES Y LETRAS
    ========================================================= */
@@ -924,6 +1133,7 @@ const ESPERA_GUARDADO = 500; // milisegundos sin cambios antes de guardar
 let base = null;         // el almacén ya abierto
 let relojGuardado = 0;   // cuenta regresiva para guardar
 let fotosGuardadas = []; // para no volver a escribir fotos que no cambiaron
+let propiosGuardados = []; // lo mismo, con los id de Mis stickers
 
 function abrirBase() {
   return new Promise((listo, fallo) => {
@@ -943,9 +1153,8 @@ const CLAVES_FOTOS = NOMBRES_HOJAS.flatMap((_, numero) =>
 const archivosDeFotos = () => estado.fotos.flat().map((foto) => foto?.archivo ?? null);
 
 async function leerGuardado() {
-  const almacen = base.transaction("calendario").objectStore("calendario");
   const leer = (clave) => new Promise((listo, fallo) => {
-    const pedido = almacen.get(clave);
+    const pedido = base.transaction("calendario").objectStore("calendario").get(clave);
     pedido.onsuccess = () => listo(pedido.result);
     pedido.onerror = () => fallo(pedido.error);
   });
@@ -972,6 +1181,14 @@ async function leerGuardado() {
     });
   });
   fotosGuardadas = archivosDeFotos();
+
+  const propios = await Promise.all(estado.misStickers.map(async (propio) =>
+    ({ ...propio, archivo: await leer(propio.id) })));
+  estado.misStickers = propios.filter(({ archivo }) => archivo);
+  propiosGuardados = estado.misStickers.map(({ id }) => id);
+  // Si faltara alguna imagen, se quitan los stickers que la usaban.
+  estado.stickers = estado.stickers.map((lista) =>
+    lista.filter(({ tipo }) => tipo in STICKERS || buscarPropio(tipo)));
 }
 
 // Se llama después de cada cambio. Espera un momento para no guardar
@@ -989,8 +1206,11 @@ async function guardar(cerrando = false) {
 
   // Las fotos pesan mucho: se guardan aparte de todo lo demás.
   const archivos = archivosDeFotos();
+  const propios = estado.misStickers;
+  const idPropios = propios.map(({ id }) => id);
   const datos = {
     ...estado,
+    misStickers: propios.map((propio) => ({ ...propio, archivo: null })),
     fotos: estado.fotos.map((lista) => lista.map((foto) => foto && { ...foto, archivo: null })),
   };
 
@@ -1009,10 +1229,17 @@ async function guardar(cerrando = false) {
         if (archivo) almacen.put(archivo, CLAVES_FOTOS[i]);
         else almacen.delete(CLAVES_FOTOS[i]);
       });
+      propios.forEach(({ id, archivo }) => {
+        if (!propiosGuardados.includes(id)) almacen.put(archivo, id);
+      });
+      propiosGuardados.forEach((id) => {
+        if (!idPropios.includes(id)) almacen.delete(id);
+      });
       // Al cerrar la página no hay tiempo de esperar: termina ya.
       if (cerrando) operacion.commit?.();
     });
     fotosGuardadas = archivos;
+    propiosGuardados = idPropios;
     buscar("aviso-guardado").textContent = "";
     // Si hubo otro cambio mientras guardaba, aún falta guardar ese.
     if (!relojGuardado) buscar("estado-guardado").textContent = "Guardado";
@@ -1149,6 +1376,7 @@ function ajustarEscala() {
 // Espera a que estén listas las letras y las fotos. Si algo tarda más
 // de 10 segundos (por ejemplo, sin internet), continúa de todos modos.
 async function esperarContenido() {
+  await Promise.allSettled(variantes.values());
   const fotos = [...document.querySelectorAll(".hoja img")].map((foto) => foto.decode());
   const limite = new Promise((listo) => setTimeout(listo, 10000));
   await Promise.race([Promise.allSettled([document.fonts.ready, ...fotos]), limite]);
@@ -1267,6 +1495,16 @@ buscar("sticker-giro").addEventListener("input", (evento) => {
   refrescarSticker();
   programarGuardado();
 });
+buscar("btn-subir-sticker").addEventListener("click", () => buscar("campo-sticker").click());
+buscar("campo-sticker").addEventListener("change", recibirStickers);
+buscar("btn-cancelar-sticker").addEventListener("click", () => buscar("dialogo-sticker").close());
+buscar("btn-confirmar-sticker").addEventListener("click", borrarPropio);
+buscar("opciones-propio").querySelectorAll("[data-forma]").forEach((boton) => {
+  boton.addEventListener("click", () => cambiarPropio({ forma: boton.dataset.forma }));
+});
+buscar("sticker-borde").addEventListener("change", (evento) => {
+  cambiarPropio({ borde: evento.target.checked });
+});
 buscar("btn-borrar-sticker").addEventListener("click", borrarSticker);
 buscar("btn-listo-sticker").addEventListener("click", () => elegirSticker(-1));
 
@@ -1283,7 +1521,7 @@ document.addEventListener("click", (evento) => {
     return;
   }
   // Un clic en otra parte suelta lo que estaba elegido.
-  if (!evento.target.closest(".sticker, #lista-stickers, #controles-sticker")) elegirSticker(-1);
+  if (!evento.target.closest(".sticker, #lista-stickers, #mis-stickers, #controles-sticker")) elegirSticker(-1);
   if (!evento.target.closest(".foto.moviendo")) dejarDeMoverFoto();
 }, true);
 
