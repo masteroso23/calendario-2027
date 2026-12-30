@@ -94,6 +94,18 @@
         <h2 id="titulo-letras">Letra</h2>
         <div id="lista-letras" class="opciones" role="group" aria-labelledby="titulo-letras"></div>
       </section>
+
+      <section class="editor">
+        <h2>Respaldo</h2>
+        <p>Un archivo con todo tu calendario, incluidas las fotos. Sirve para no perderlo, o para abrirlo en otro aparato.</p>
+        <p class="nota" data-para="iphone">Safari puede borrar lo guardado si pasas varios días sin abrir el calendario. Descarga un respaldo cuando termines de editar.</p>
+        <input id="campo-respaldo" type="file" hidden>
+        <div class="fila-botones">
+          <button id="btn-descargar" class="boton" type="button">Descargar respaldo</button>
+          <button id="btn-cargar" class="boton" type="button">Abrir respaldo</button>
+        </div>
+        <p id="aviso-respaldo" class="aviso" role="alert"></p>
+      </section>
     </div>
 
     <!-- Solo se ve cuando hay un sticker elegido -->
@@ -181,6 +193,17 @@
     <div class="dialogo-botones">
       <button id="btn-cancelar-sticker" class="boton" type="button">Cancelar</button>
       <button id="btn-confirmar-sticker" class="boton-principal" type="button">Borrar</button>
+    </div>
+  </dialog>
+
+  <!-- CONFIRMAR antes de reemplazar el calendario con un respaldo -->
+  <dialog id="dialogo-respaldo" class="dialogo" aria-labelledby="titulo-respaldo">
+    <h2 id="titulo-respaldo">¿Reemplazar tu calendario?</h2>
+    <p id="resumen-respaldo"></p>
+    <p>Lo que tienes ahora se borrará y no se puede deshacer. Si quieres conservarlo, cancela y descarga primero un respaldo.</p>
+    <div class="dialogo-botones">
+      <button id="btn-cancelar-respaldo" class="boton" type="button">Cancelar</button>
+      <button id="btn-reemplazar" class="boton-principal" type="button">Reemplazar</button>
     </div>
   </dialog>
 

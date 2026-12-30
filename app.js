@@ -1246,8 +1246,8 @@ async function guardar(cerrando = false) {
   } catch (error) {
     buscar("estado-guardado").textContent = "";
     buscar("aviso-guardado").textContent = error?.name === "QuotaExceededError"
-      ? "No se pudo guardar: ya no hay espacio en este equipo. Libera espacio y haz otro cambio, o crea tu PDF antes de cerrar la página."
-      : "No se pudieron guardar tus últimos cambios. Haz otro cambio para reintentar, o crea tu PDF antes de cerrar la página.";
+      ? "No se pudo guardar: ya no hay espacio en este equipo. Libera espacio y haz otro cambio, o descarga un respaldo antes de cerrar la página."
+      : "No se pudieron guardar tus últimos cambios. Haz otro cambio para reintentar, o descarga un respaldo antes de cerrar la página.";
   }
 }
 
@@ -1257,7 +1257,190 @@ function guardarPendiente() {
 }
 
 /* =========================================================
-   12. PANEL Y VISTA PREVIA
+   12. RESPALDO: un solo archivo con todo, fotos incluidas
+   =========================================================
+   El archivo lleva, en este orden: la marca, el largo de los datos,
+   los datos en JSON y los bytes de cada imagen, uno tras otro. */
+const MARCA_RESPALDO = "calendario-2027 respaldo 1\n";
+let respaldoPendiente = null; // el que espera tu confirmación
+
+function descargarRespaldo() {
+  const imagenes = [];
+  // Quita los bytes de los datos y apunta cuánto mide cada imagen.
+  const separar = (cosa) => {
+    if (!cosa) return null;
+    imagenes.push(cosa.archivo);
+    return { ...cosa, archivo: cosa.archivo.byteLength };
+  };
+  const datos = new TextEncoder().encode(JSON.stringify({
+    ...estado,
+    fotos: estado.fotos.map((lista) => lista.map(separar)),
+    misStickers: estado.misStickers.map(separar),
+  }));
+  const largo = String(datos.length).padStart(10, "0");
+
+  const enlace = crear("a");
+  enlace.href = URL.createObjectURL(
+    new Blob([MARCA_RESPALDO, largo, datos, ...imagenes], { type: "application/octet-stream" }),
+  );
+  const hoy = new Date();
+  const fecha = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()]
+    .map((parte) => String(parte).padStart(2, "0")).join("-");
+  enlace.download = `respaldo-${fecha}.calendario`;
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 60000);
+}
+
+// Primero revisa el archivo completo. Si algo falla, no toca tu calendario.
+async function abrirRespaldo() {
+  const campo = buscar("campo-respaldo");
+  const boton = buscar("btn-cargar");
+  const [archivo] = campo.files;
+  if (!archivo) return;
+  boton.disabled = true;
+  boton.textContent = "Abriendo…";
+  buscar("aviso-respaldo").textContent = "";
+
+  try {
+    respaldoPendiente = await leerRespaldo(archivo);
+    if (estaEnBlanco()) {
+      aplicarRespaldo();
+    } else {
+      buscar("resumen-respaldo").textContent =
+        `Ahora tienes ${contar(estado)}. El respaldo tiene ${contar(respaldoPendiente)}.`;
+      buscar("dialogo-respaldo").showModal();
+    }
+  } catch {
+    buscar("aviso-respaldo").textContent =
+      `«${archivo.name}» no es un respaldo de este calendario o está dañado. Tu calendario no cambió.`;
+  }
+  campo.value = "";
+  boton.disabled = false;
+  boton.textContent = "Abrir respaldo";
+}
+
+// Revisa cada valor, para que un archivo alterado no descomponga nada.
+async function leerRespaldo(archivo) {
+  let lugar = 0;
+  const siguiente = async (largo) => {
+    if (!Number.isInteger(largo) || largo < 0 || lugar + largo > archivo.size) {
+      throw new Error("Archivo incompleto");
+    }
+    return archivo.slice(lugar, lugar += largo).arrayBuffer();
+  };
+  const siguienteTexto = async (largo) => new TextDecoder().decode(await siguiente(largo));
+  if (await siguienteTexto(MARCA_RESPALDO.length) !== MARCA_RESPALDO) throw new Error("No es un respaldo");
+  const datos = JSON.parse(await siguienteTexto(Number(await siguienteTexto(10))));
+
+  // Lee una imagen y comprueba que se pueda abrir. El ancho y el alto
+  // salen de la propia imagen, no de lo que diga el archivo.
+  const imagen = async (largo, type, maximo) => {
+    const bytes = await siguiente(largo);
+    const direccion = URL.createObjectURL(new Blob([bytes], { type }));
+    try {
+      const prueba = new Image();
+      prueba.src = direccion;
+      await prueba.decode();
+      const { naturalWidth: ancho, naturalHeight: alto } = prueba;
+      if (!ancho || !alto || Math.max(ancho, alto) > maximo) throw new Error("Imagen no válida");
+      return { archivo: bytes, ancho, alto };
+    } finally {
+      URL.revokeObjectURL(direccion);
+    }
+  };
+  const texto = (valor, maximo) => (typeof valor === "string" ? valor.slice(0, maximo) : "");
+  const opcion = (valor, lista, inicial) => (Object.hasOwn(lista, valor) ? valor : inicial);
+  const numero = (valor, minimo, maximo, inicial) =>
+    (Number.isFinite(valor) ? Math.min(Math.max(valor, minimo), maximo) : inicial);
+
+  // Las imágenes van una por una y en el mismo orden en que se guardaron.
+  const fotos = [];
+  for (const numeroHoja of NOMBRES_HOJAS.keys()) {
+    fotos.push([]);
+    for (let espacio = 0; espacio < MAXIMO_FOTOS; espacio++) {
+      const foto = datos.fotos[numeroHoja][espacio];
+      fotos[numeroHoja].push(foto && {
+        ...await imagen(foto.archivo, "image/jpeg", FOTO_MAXIMO),
+        zoom: numero(foto.zoom, 0, 3, 1),
+        x: numero(foto.x, 0, 1, 0.5),
+        y: numero(foto.y, 0, 1, 0.5),
+      });
+    }
+  }
+  const misStickers = [];
+  for (const { id, archivo: largo } of datos.misStickers) {
+    if (!/^propio-\d+-\d+$/.test(id)) throw new Error("Sticker no válido");
+    misStickers.push({ id, ...await imagen(largo, "image/png", STICKER_MAXIMO) });
+  }
+
+  const stickers = NOMBRES_HOJAS.map((_, i) => datos.stickers[i].flatMap((sticker) => {
+    const { tipo, forma, borde } = sticker;
+    const esPropio = misStickers.some(({ id }) => id === tipo);
+    if (!esPropio && !Object.hasOwn(STICKERS, tipo)) return [];
+    return {
+      tipo,
+      x: numero(sticker.x, 0, 8.5, 4.25),
+      y: numero(sticker.y, 0, 11, 5.5),
+      tamano: numero(sticker.tamano, TAMANO_STICKER.minimo, TAMANO_STICKER.maximo, TAMANO_STICKER.inicial),
+      giro: numero(sticker.giro, -180, 180, 0),
+      ...(esPropio && { forma: forma === "circulo" ? forma : "original", borde: Boolean(borde) }),
+    };
+  }));
+
+  const fechas = {};
+  document.querySelectorAll(".dia").forEach(({ dataset: { fecha } }) => {
+    const guardada = datos.fechas[fecha];
+    if (!guardada) return;
+    const limpia = {
+      texto: texto(guardada.texto, buscar("dia-texto").maxLength),
+      icono: ultimoEmoji(texto(guardada.icono, 50)),
+      resalte: opcion(guardada.resalte, RESALTES, ""),
+    };
+    if (limpia.texto || limpia.icono || limpia.resalte) fechas[fecha] = limpia;
+  });
+
+  return {
+    tema: opcion(datos.tema, TEMAS, "frambuesa"),
+    letra: opcion(datos.letra, LETRAS, "elegante"),
+    portada: {
+      titulo: texto(datos.portada.titulo, buscar("campo-titulo").maxLength),
+      frase: texto(datos.portada.frase, buscar("campo-frase").maxLength),
+    },
+    disenos: NOMBRES_HOJAS.map((_, i) => (i ? opcion(datos.disenos[i], DISENOS, "una") : "una")),
+    fotos,
+    misStickers,
+    stickers,
+    fechas,
+  };
+}
+
+function contar({ fotos, fechas, stickers }) {
+  const cantidad = (total, uno, varios) => `${total} ${total === 1 ? uno : varios}`;
+  return `${cantidad(fotos.flat().filter(Boolean).length, "foto", "fotos")}, ` +
+    `${cantidad(Object.keys(fechas).length, "fecha especial", "fechas especiales")} y ` +
+    cantidad(stickers.flat().length, "sticker", "stickers");
+}
+
+function estaEnBlanco() {
+  const { portada, fotos, fechas, stickers, misStickers } = estado;
+  return !portada.titulo && !portada.frase && !fotos.flat().some(Boolean) &&
+    !Object.keys(fechas).length && !stickers.flat().length && !misStickers.length;
+}
+
+function aplicarRespaldo() {
+  buscar("dialogo-respaldo").close();
+  elegirSticker(-1);
+  Object.assign(estado, respaldoPendiente);
+  respaldoPendiente = null;
+  // Las imágenes ya preparadas eran de los stickers anteriores.
+  variantes.forEach((variante) => variante.then(URL.revokeObjectURL, () => {}));
+  variantes.clear();
+  dibujarTodo();
+  programarGuardado();
+}
+
+/* =========================================================
+   13. PANEL Y VISTA PREVIA
    ========================================================= */
 function crearListaHojas() {
   NOMBRES_HOJAS.forEach((nombre, i) => {
@@ -1371,7 +1554,7 @@ function ajustarEscala() {
 }
 
 /* =========================================================
-   13. CREAR EL PDF
+   14. CREAR EL PDF
    ========================================================= */
 // Espera a que estén listas las letras y las fotos. Si algo tarda más
 // de 10 segundos (por ejemplo, sin internet), continúa de todos modos.
@@ -1404,7 +1587,7 @@ function imprimir() {
 }
 
 /* =========================================================
-   14. TIPO DE EQUIPO
+   15. TIPO DE EQUIPO
    ========================================================= */
 function tipoDeEquipo() {
   const { userAgent, maxTouchPoints } = navigator;
@@ -1438,7 +1621,7 @@ function adaptarTextos() {
 }
 
 /* =========================================================
-   15. INICIO
+   16. INICIO
    ========================================================= */
 buscar("hojas").append(crearPortada(), ...MESES.map((_, mes) => crearMes(mes)));
 crearListaHojas();
@@ -1495,6 +1678,12 @@ buscar("sticker-giro").addEventListener("input", (evento) => {
   refrescarSticker();
   programarGuardado();
 });
+buscar("btn-descargar").addEventListener("click", descargarRespaldo);
+buscar("btn-cargar").addEventListener("click", () => buscar("campo-respaldo").click());
+buscar("campo-respaldo").addEventListener("change", abrirRespaldo);
+buscar("btn-reemplazar").addEventListener("click", aplicarRespaldo);
+buscar("btn-cancelar-respaldo").addEventListener("click", () => buscar("dialogo-respaldo").close());
+
 buscar("btn-subir-sticker").addEventListener("click", () => buscar("campo-sticker").click());
 buscar("campo-sticker").addEventListener("change", recibirStickers);
 buscar("btn-cancelar-sticker").addEventListener("click", () => buscar("dialogo-sticker").close());
