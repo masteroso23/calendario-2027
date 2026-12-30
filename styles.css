@@ -121,7 +121,13 @@ body {
   print-color-adjust: exact;
 }
 
-/* Marco de la foto. app.js calcula el tamaño y la posición de la imagen */
+/* Zona de fotos de cada hoja. Los diseños están más abajo */
+.fotos {
+  display: grid;
+  min-height: 0;
+}
+
+/* Marco de una foto. app.js calcula el tamaño y la posición de la imagen */
 .foto {
   position: relative;
   display: grid;
@@ -148,6 +154,59 @@ body {
   border: 1.5px dashed var(--acento);
   border-radius: 0.1in;
   font-size: 14pt;
+}
+
+/* --- Diseños de página: todos ocupan la misma zona de 7.6 x 4.15 in --- */
+[data-diseno="una"] .foto:nth-child(n + 2),
+[data-diseno="verticales"] .foto:nth-child(n + 3) { display: none; }
+
+[data-diseno="verticales"],
+[data-diseno="polaroid"] {
+  display: flex;
+  justify-content: center;
+}
+
+[data-diseno="verticales"] { gap: 0.16in; }
+
+[data-diseno="verticales"] .foto {
+  flex: none;
+  width: 3.72in;
+}
+
+/* Una foto grande y dos pequeñas a la derecha */
+[data-diseno="collage"] {
+  grid-template-columns: 4.9in 2.54in;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.16in;
+}
+
+[data-diseno="collage"] .foto:first-child { grid-row: 1 / 3; }
+
+[data-diseno="polaroid"] {
+  align-items: center;
+  gap: 0.14in;
+  background: var(--suave);
+  border-radius: 0.12in;
+}
+
+/* El borde blanco, más ancho abajo, forma la polaroid */
+[data-diseno="polaroid"] .foto {
+  flex: none;
+  width: 2.3in;
+  height: 3.12in;
+  border: 0.1in solid #fff;
+  border-bottom-width: 0.42in;
+  border-radius: 0.03in;
+  box-shadow: 0 0 0 1px var(--linea), 0.03in 0.04in 0 1px var(--linea);
+  transform: rotate(-3.5deg);
+}
+
+[data-diseno="polaroid"] .foto:nth-child(2) { transform: translateY(0.12in) rotate(2deg); }
+[data-diseno="polaroid"] .foto:nth-child(3) { transform: translateY(-0.06in) rotate(3.5deg); }
+
+.fotos:not([data-diseno="una"]) .invitacion {
+  max-width: 90%;
+  padding: 0.1in 0.12in;
 }
 
 /* --- Portada --- */
@@ -430,6 +489,23 @@ body {
     box-shadow: inset 0 0 0 1px var(--acento);
   }
 
+  #lista-disenos svg {
+    display: block;
+    width: 100%;
+    height: 2.4rem;
+    margin-bottom: 0.3rem;
+    fill: var(--linea);
+  }
+
+  #lista-disenos button {
+    padding: 0.5rem;
+    text-align: center;
+  }
+
+  #lista-disenos button[aria-pressed="true"] svg { fill: var(--acento); }
+
+  #lista-espacios { margin-bottom: 0.6rem; }
+
   .opciones-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
   .opciones-tres button {
@@ -605,7 +681,14 @@ body {
   /* Las otras hojas se ocultan, pero siguen ahí para poder medirlas */
   .hoja:not(.activa) { visibility: hidden; }
 
+  .foto { cursor: pointer; }
   .foto .invitacion { cursor: pointer; }
+
+  /* La foto que estás editando, cuando hay varias */
+  .fotos:not([data-diseno="una"]) .foto.elegida {
+    outline: 4px solid var(--acento);
+    outline-offset: 3px;
+  }
   .foto .invitacion:hover { background: #fff; }
   .portada-titulo, .portada-frase { cursor: text; }
 
@@ -793,6 +876,27 @@ body {
   }
 
   .dia { outline: none; }
+
+  /* Los espacios sin foto no se imprimen y los demás se centran */
+  .foto.vacia { display: none; }
+  .fotos:not(:has(.foto:not(.vacia))) { background: none; }
+
+  [data-diseno="collage"] .foto.vacia:first-child ~ .foto { grid-column: 1 / 3; }
+  [data-diseno="collage"]:has(.foto.vacia:first-child) .foto {
+    justify-self: center;
+    width: 2.54in;
+  }
+  [data-diseno="collage"]:has(.foto.vacia:nth-child(2)) .foto:nth-child(3),
+  [data-diseno="collage"]:has(.foto.vacia:nth-child(3)) .foto:nth-child(2) {
+    grid-row: 1 / 3;
+    align-self: center;
+    height: 1.995in;
+  }
+  [data-diseno="collage"]:not(:has(.foto:not(:first-child):not(.vacia))) .foto:first-child {
+    grid-column: 1 / 3;
+    justify-self: center;
+    width: 4.9in;
+  }
 
   /* Salto de página entre hojas, pero no tras la última:
      así no aparece una página 14 en blanco */

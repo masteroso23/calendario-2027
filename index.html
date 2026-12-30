@@ -36,8 +36,17 @@
         <textarea id="campo-frase" rows="2" maxlength="100"></textarea>
       </section>
 
+      <!-- Solo se ve en los meses. app.js crea los botones -->
+      <section id="editor-diseno" class="editor">
+        <h2 id="titulo-disenos">Diseño de la página</h2>
+        <div id="lista-disenos" class="opciones" role="group" aria-labelledby="titulo-disenos"></div>
+        <p id="nota-ocultas" class="nota" role="status"></p>
+      </section>
+
       <section class="editor editor-foto">
-        <h2>Foto</h2>
+        <h2 id="titulo-foto">Foto</h2>
+        <!-- Para elegir cuál foto editar, si el diseño lleva varias -->
+        <div id="lista-espacios" class="opciones opciones-tres" role="group" aria-labelledby="titulo-foto"></div>
         <input id="campo-foto" type="file" accept="image/*" hidden>
         <div class="fila-botones">
           <button id="btn-foto" class="boton" type="button">Elegir foto</button>

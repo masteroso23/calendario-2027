@@ -31,6 +31,31 @@ const FOTO_MAXIMO = 2400;
 // Corazones rosas y rojos, cada uno con una forma distinta.
 const ICONOS = ["❤️", "💕", "💞", "💓", "💗", "💖", "💘", "💝", "❣️", "💌", "❤️‍🔥", "❤️‍🩹"];
 
+// Cuántas fotos muestra cada diseño y su dibujo para el botón.
+// Las medidas están en styles.css.
+const DISENOS = {
+  una: { nombre: "Una foto", fotos: 1, dibujo: '<rect width="76" height="42" rx="2"/>' },
+  verticales: {
+    nombre: "Dos verticales",
+    fotos: 2,
+    dibujo: '<rect width="37" height="42" rx="2"/><rect x="39" width="37" height="42" rx="2"/>',
+  },
+  collage: {
+    nombre: "Collage",
+    fotos: 3,
+    dibujo: '<rect width="49" height="42" rx="2"/><rect x="51" width="25" height="20" rx="2"/>' +
+      '<rect x="51" y="22" width="25" height="20" rx="2"/>',
+  },
+  polaroid: {
+    nombre: "Polaroid",
+    fotos: 3,
+    dibujo: '<rect x="3" y="7" width="21" height="28" transform="rotate(-6 13 21)"/>' +
+      '<rect x="28" y="8" width="21" height="28" transform="rotate(3 38 22)"/>' +
+      '<rect x="52" y="6" width="21" height="28" transform="rotate(6 62 20)"/>',
+  },
+};
+const MAXIMO_FOTOS = 3;
+
 // Formas de resaltar un día. "" es un día normal.
 const RESALTES = { "": "Normal", color: "Color", corazon: "Corazón" };
 const DIBUJO_CORAZON =
@@ -59,11 +84,16 @@ const estado = {
   letra: "elegante",
   portada: { titulo: "", frase: "" },
 
-  // Una por hoja: null, o { archivo, ancho, alto, zoom, x, y }.
+  // Diseño de cada hoja. La portada siempre lleva una foto.
+  disenos: NOMBRES_HOJAS.map(() => "una"),
+
+  // Cada hoja tiene 3 espacios, aunque su diseño muestre menos: así no
+  // se pierde ninguna foto al cambiar de diseño.
+  // Cada espacio es null, o { archivo, ancho, alto, zoom, x, y }.
   // archivo: los bytes de la imagen JPG ya reducida.
   // zoom: 1 llena el marco; menos de 1 deja ver más foto.
   // x, y: posición de 0 a 1; 0.5 es el centro.
-  fotos: NOMBRES_HOJAS.map(() => null),
+  fotos: NOMBRES_HOJAS.map(() => Array(MAXIMO_FOTOS).fill(null)),
 
   // Ejemplo: "2027-02-14": { texto: "Cena", icono: "💕", resalte: "corazon" }
   fechas: {},
@@ -71,6 +101,7 @@ const estado = {
 
 // Cosas de la pantalla que no hace falta guardar.
 let hojaActiva = 0;
+let espacioActivo = 0; // cuál de las fotos de la hoja se está editando
 let fechaAbierta = "";
 let resalteElegido = "";
 
@@ -88,6 +119,10 @@ function crear(etiqueta, clase = "", texto = "") {
 }
 
 const hojaNumero = (numero) => buscar("hojas").children[numero];
+const marcoFoto = (numero, espacio) =>
+  hojaNumero(numero).querySelectorAll(".foto")[espacio];
+const fotosVisibles = (numero) => DISENOS[estado.disenos[numero]].fotos;
+const fotoActiva = () => estado.fotos[hojaActiva][espacioActivo];
 
 // Busca la letra más grande con la que el texto cabe en su espacio.
 function ajustarTexto(elemento, maximo = 1) {
@@ -143,13 +178,21 @@ function nombreFecha(clave) {
 /* =========================================================
    5. CREAR LAS HOJAS (vacías)
    ========================================================= */
-function crearEspacioFoto() {
-  const foto = crear("div", "foto");
-  const invitacion = crear("button", "invitacion", "Agregar una foto");
-  invitacion.type = "button";
-  invitacion.addEventListener("click", elegirFoto);
-  foto.append(invitacion);
-  return foto;
+function crearZonaFotos(cantidad) {
+  const zona = crear("div", "fotos");
+  for (let espacio = 0; espacio < cantidad; espacio++) {
+    const marco = crear("div", "foto");
+    const invitacion = crear("button", "invitacion", "Agregar una foto");
+    invitacion.type = "button";
+    marco.append(invitacion);
+    // Un clic elige la foto que se edita; si está vacía, abre tus archivos.
+    marco.addEventListener("click", () => {
+      elegirEspacio(espacio);
+      if (!fotoActiva()) elegirFoto();
+    });
+    zona.append(marco);
+  }
+  return zona;
 }
 
 function crearPortada() {
@@ -161,7 +204,7 @@ function crearPortada() {
   frase.addEventListener("click", () => buscar("campo-frase").focus());
 
   textos.append(crear("p", "portada-anio", ANIO), titulo, frase);
-  hoja.append(crearEspacioFoto(), textos);
+  hoja.append(crearZonaFotos(1), textos);
   return hoja;
 }
 
@@ -199,7 +242,7 @@ function crearMes(mes) {
     cuadricula.append(casilla);
   }
 
-  hoja.append(crearEspacioFoto(), encabezado, semana, cuadricula);
+  hoja.append(crearZonaFotos(MAXIMO_FOTOS), encabezado, semana, cuadricula);
   return hoja;
 }
 
@@ -209,7 +252,7 @@ function crearMes(mes) {
 function dibujarTodo() {
   dibujarApariencia();
   dibujarPortada();
-  estado.fotos.forEach((_, numero) => dibujarFoto(numero));
+  estado.fotos.forEach((_, numero) => dibujarFotos(numero));
   document.querySelectorAll(".dia").forEach((casilla) => dibujarFecha(casilla.dataset.fecha));
   actualizarPanel();
 }
@@ -261,46 +304,56 @@ function dibujarFecha(clave) {
   if (texto) ajustarTextoDia(espacioTexto);
 }
 
-// Pone la imagen de una hoja, o la quita si ya no hay foto.
-function dibujarFoto(numero) {
-  const marco = hojaNumero(numero).querySelector(".foto");
-  const foto = estado.fotos[numero];
-  const anterior = marco.querySelector("img");
+// Aplica el diseño de una hoja y pone sus fotos.
+function dibujarFotos(numero) {
+  const zona = hojaNumero(numero).querySelector(".fotos");
+  zona.dataset.diseno = estado.disenos[numero];
 
-  if (anterior) {
-    URL.revokeObjectURL(anterior.src); // libera memoria
-    anterior.remove();
-  }
-  marco.querySelector(".invitacion").hidden = Boolean(foto);
-  if (!foto) return;
+  [...zona.children].forEach((marco, espacio) => {
+    const anterior = marco.querySelector("img");
+    if (anterior) {
+      URL.revokeObjectURL(anterior.src); // libera memoria
+      anterior.remove();
+    }
 
-  const imagen = crear("img");
-  imagen.alt = "";
-  // Dirección temporal dentro de tu navegador: la foto no se sube.
-  imagen.src = URL.createObjectURL(new Blob([foto.archivo], { type: "image/jpeg" }));
-  marco.append(imagen);
-  acomodarFoto(numero);
+    const foto = estado.fotos[numero][espacio];
+    marco.classList.toggle("vacia", !foto);
+    marco.querySelector(".invitacion").hidden = Boolean(foto);
+    if (!foto || espacio >= fotosVisibles(numero)) return;
+
+    const imagen = crear("img");
+    imagen.alt = "";
+    // Dirección temporal dentro de tu navegador: la foto no se sube.
+    imagen.src = URL.createObjectURL(new Blob([foto.archivo], { type: "image/jpeg" }));
+    marco.append(imagen);
+    acomodarFoto(numero, espacio);
+  });
 }
 
 // Tamaño de la foto respecto al marco (1 = mide lo mismo que el marco).
 // Ancho y alto crecen juntos, por eso la foto nunca se deforma.
-function medidasFoto(numero) {
-  const { ancho, alto, zoom } = estado.fotos[numero];
-  const marco = hojaNumero(numero).querySelector(".foto");
+function medidasFoto(numero, espacio) {
+  const foto = estado.fotos[numero][espacio];
+  const marco = marcoFoto(numero, espacio);
   // Mayor que 1: la foto es más alargada que el marco.
-  const proporcion = (ancho / alto) / (marco.clientWidth / marco.clientHeight);
+  const proporcion = (foto.ancho / foto.alto) / (marco.clientWidth / marco.clientHeight);
+  // Con este zoom se ve la foto completa.
+  const zoomMinimo = Math.min(proporcion, 1 / proporcion);
+  // Cada diseño tiene su mínimo. El zoom guardado no se cambia, para que
+  // la foto quede igual si regresas al diseño anterior.
+  const zoom = Math.max(foto.zoom, zoomMinimo);
   return {
     ancho: Math.max(proporcion, 1) * zoom,
     alto: Math.max(1 / proporcion, 1) * zoom,
-    // Con este zoom se ve la foto completa.
-    zoomMinimo: Math.min(proporcion, 1 / proporcion),
+    zoom,
+    zoomMinimo,
   };
 }
 
-function acomodarFoto(numero) {
-  const { x, y } = estado.fotos[numero];
-  const { ancho, alto } = medidasFoto(numero);
-  const { style } = hojaNumero(numero).querySelector(".foto img");
+function acomodarFoto(numero, espacio) {
+  const { x, y } = estado.fotos[numero][espacio];
+  const { ancho, alto } = medidasFoto(numero, espacio);
+  const { style } = marcoFoto(numero, espacio).querySelector("img");
 
   // Si la foto sobra del marco, se recorre lo que sobra; si es más
   // pequeña, se recorre el hueco. Nunca se sale de más.
@@ -369,16 +422,17 @@ async function recibirFoto() {
   const [archivo] = campo.files;
   if (!archivo) return;
 
-  // Recuerda la hoja, por si cambias de mes mientras se prepara.
+  // Recuerda el lugar, por si cambias de mes mientras se prepara.
   const numero = hojaActiva;
+  const espacio = espacioActivo;
   const boton = buscar("btn-foto");
   boton.disabled = campo.disabled = true;
   boton.textContent = "Abriendo…";
   buscar("aviso-foto").textContent = "";
 
   try {
-    estado.fotos[numero] = await prepararFoto(archivo);
-    dibujarFoto(numero);
+    estado.fotos[numero][espacio] = await prepararFoto(archivo);
+    dibujarFotos(numero);
     programarGuardado();
   } catch {
     // Si ya había una foto, se queda como estaba.
@@ -392,21 +446,55 @@ async function recibirFoto() {
 
 function quitarFoto() {
   buscar("dialogo-quitar").close();
-  estado.fotos[hojaActiva] = null;
-  dibujarFoto(hojaActiva);
+  estado.fotos[hojaActiva][espacioActivo] = null;
+  dibujarFotos(hojaActiva);
   programarGuardado();
   actualizarPanel();
   buscar("btn-foto").focus();
 }
 
 function moverFoto() {
-  const foto = estado.fotos[hojaActiva];
+  const foto = fotoActiva();
   foto.zoom = Number(buscar("control-zoom").value);
   foto.x = Number(buscar("control-x").value);
   foto.y = Number(buscar("control-y").value);
-  acomodarFoto(hojaActiva);
+  acomodarFoto(hojaActiva, espacioActivo);
   programarGuardado();
   actualizarControlesFoto();
+}
+
+// --- Diseño de la página ---
+function elegirEspacio(espacio) {
+  espacioActivo = espacio;
+  buscar("aviso-foto").textContent = "";
+  actualizarPanel();
+}
+
+function elegirDiseno(diseno) {
+  estado.disenos[hojaActiva] = diseno;
+  dibujarFotos(hojaActiva);
+  programarGuardado();
+  elegirEspacio(Math.min(espacioActivo, fotosVisibles(hojaActiva) - 1));
+}
+
+function crearListaDisenos() {
+  Object.entries(DISENOS).forEach(([clave, { nombre, dibujo }]) => {
+    const boton = crear("button", "", nombre);
+    boton.type = "button";
+    boton.dataset.opcion = clave;
+    boton.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 76 42" aria-hidden="true">${dibujo}</svg>`);
+    boton.addEventListener("click", () => elegirDiseno(clave));
+    buscar("lista-disenos").append(boton);
+  });
+}
+
+function crearListaEspacios() {
+  for (let espacio = 0; espacio < MAXIMO_FOTOS; espacio++) {
+    const boton = crear("button", "", `Foto ${espacio + 1}`);
+    boton.type = "button";
+    boton.addEventListener("click", () => elegirEspacio(espacio));
+    buscar("lista-espacios").append(boton);
+  }
 }
 
 /* =========================================================
@@ -534,6 +622,14 @@ function abrirBase() {
   });
 }
 
+// Nombre de cada foto en el almacén: "foto-5" es la primera de mayo y
+// "foto-5-1" la segunda.
+const CLAVES_FOTOS = NOMBRES_HOJAS.flatMap((_, numero) =>
+  Array.from({ length: MAXIMO_FOTOS }, (_, espacio) =>
+    (espacio ? `foto-${numero}-${espacio}` : `foto-${numero}`)));
+
+const archivosDeFotos = () => estado.fotos.flat().map((foto) => foto?.archivo ?? null);
+
 async function leerGuardado() {
   const almacen = base.transaction("calendario").objectStore("calendario");
   const leer = (clave) => new Promise((listo, fallo) => {
@@ -544,7 +640,7 @@ async function leerGuardado() {
 
   const [datos, ...archivos] = await Promise.all([
     leer("datos"),
-    ...NOMBRES_HOJAS.map((_, i) => leer(`foto-${i}`)),
+    ...CLAVES_FOTOS.map(leer),
   ]);
   if (!datos) return; // primera visita: todo en blanco
 
@@ -555,9 +651,15 @@ async function leerGuardado() {
 
   // Vuelve a unir cada foto con su zoom y su posición.
   Object.assign(estado, datos);
-  estado.fotos = datos.fotos.map((foto, i) =>
-    (foto && fotos[i] ? { ...foto, archivo: fotos[i] } : null));
-  fotosGuardadas = estado.fotos.map((foto) => foto?.archivo ?? null);
+  estado.fotos = datos.fotos.map((guardadas, numero) => {
+    // Antes de los diseños había una sola foto por hoja, sin lista.
+    const lista = Array.isArray(guardadas) ? guardadas : [guardadas];
+    return Array.from({ length: MAXIMO_FOTOS }, (_, espacio) => {
+      const archivo = fotos[numero * MAXIMO_FOTOS + espacio];
+      return lista[espacio] && archivo ? { ...lista[espacio], archivo } : null;
+    });
+  });
+  fotosGuardadas = archivosDeFotos();
 }
 
 // Se llama después de cada cambio. Espera un momento para no guardar
@@ -574,10 +676,10 @@ async function guardar(cerrando = false) {
   relojGuardado = 0;
 
   // Las fotos pesan mucho: se guardan aparte de todo lo demás.
-  const archivos = estado.fotos.map((foto) => foto?.archivo ?? null);
+  const archivos = archivosDeFotos();
   const datos = {
     ...estado,
-    fotos: estado.fotos.map((foto) => foto && { ...foto, archivo: null }),
+    fotos: estado.fotos.map((lista) => lista.map((foto) => foto && { ...foto, archivo: null })),
   };
 
   try {
@@ -592,8 +694,8 @@ async function guardar(cerrando = false) {
       almacen.put(datos, "datos");
       archivos.forEach((archivo, i) => {
         if (archivo === (fotosGuardadas[i] ?? null)) return;
-        if (archivo) almacen.put(archivo, `foto-${i}`);
-        else almacen.delete(`foto-${i}`);
+        if (archivo) almacen.put(archivo, CLAVES_FOTOS[i]);
+        else almacen.delete(CLAVES_FOTOS[i]);
       });
       // Al cerrar la página no hay tiempo de esperar: termina ya.
       if (cerrando) operacion.commit?.();
@@ -630,12 +732,15 @@ function crearListaHojas() {
 // Muestra solo los controles que sirven para la hoja elegida.
 function actualizarPanel() {
   const esPortada = hojaActiva === 0;
-  const hayFoto = Boolean(estado.fotos[hojaActiva]);
+  const hayFoto = Boolean(fotoActiva());
 
   buscar("editor-portada").hidden = !esPortada;
   buscar("ayuda-fechas").hidden = esPortada;
   buscar("campo-titulo").value = estado.portada.titulo;
   buscar("campo-frase").value = estado.portada.frase;
+
+  buscar("editor-diseno").hidden = esPortada;
+  actualizarDiseno();
 
   if (!buscar("btn-foto").disabled) {
     buscar("btn-foto").textContent = hayFoto ? "Cambiar foto" : "Elegir foto";
@@ -646,9 +751,31 @@ function actualizarPanel() {
   else buscar("aviso-borrosa").textContent = "";
 }
 
+function actualizarDiseno() {
+  const visibles = fotosVisibles(hojaActiva);
+
+  [...buscar("lista-disenos").children].forEach((boton) => {
+    boton.setAttribute("aria-pressed", boton.dataset.opcion === estado.disenos[hojaActiva]);
+  });
+  [...buscar("lista-espacios").children].forEach((boton, espacio) => {
+    boton.hidden = espacio >= visibles;
+    boton.setAttribute("aria-pressed", espacio === espacioActivo);
+  });
+  buscar("lista-espacios").hidden = visibles === 1;
+  hojaNumero(hojaActiva).querySelectorAll(".foto").forEach((marco, espacio) => {
+    marco.classList.toggle("elegida", espacio === espacioActivo);
+  });
+
+  const ocultas = estado.fotos[hojaActiva].slice(visibles).filter(Boolean).length;
+  buscar("nota-ocultas").textContent = ocultas
+    ? `Este diseño no muestra ${ocultas === 1 ? "1 foto" : `${ocultas} fotos`} de esta hoja. ` +
+      "No se borran: vuelven a salir si cambias de diseño."
+    : "";
+}
+
 function actualizarControlesFoto() {
-  const { zoom, x, y } = estado.fotos[hojaActiva];
-  const { ancho, alto, zoomMinimo } = medidasFoto(hojaActiva);
+  const { x, y } = fotoActiva();
+  const { ancho, alto, zoom, zoomMinimo } = medidasFoto(hojaActiva, espacioActivo);
   buscar("control-zoom").min = zoomMinimo;
   buscar("control-zoom").value = zoom;
   buscar("control-x").value = x;
@@ -658,8 +785,8 @@ function actualizarControlesFoto() {
   buscar("control-y").disabled = Math.abs(alto - 1) < 0.005;
 
   // Puntos de la foto que tocan en cada pulgada de papel (96 px = 1 in).
-  const marco = hojaNumero(hojaActiva).querySelector(".foto");
-  const nitidez = estado.fotos[hojaActiva].ancho / (marco.clientWidth / 96 * ancho);
+  const marco = marcoFoto(hojaActiva, espacioActivo);
+  const nitidez = fotoActiva().ancho / (marco.clientWidth / 96 * ancho);
   buscar("aviso-borrosa").textContent = nitidez < NITIDEZ_MINIMA
     ? "A este tamaño la foto puede imprimirse borrosa. Baja el zoom o usa una foto más grande."
     : "";
@@ -667,6 +794,7 @@ function actualizarControlesFoto() {
 
 function mostrarHoja(numero) {
   hojaActiva = numero;
+  espacioActivo = 0;
 
   [...buscar("hojas").children].forEach((hoja, i) => {
     hoja.classList.toggle("activa", i === numero);
@@ -774,6 +902,8 @@ buscar("hojas").append(crearPortada(), ...MESES.map((_, mes) => crearMes(mes)));
 crearListaHojas();
 crearListaIconos();
 crearListaResaltes();
+crearListaDisenos();
+crearListaEspacios();
 crearOpciones("lista-temas", "tema", TEMAS);
 crearOpciones("lista-letras", "letra", LETRAS);
 mostrarHoja(0);
