@@ -1,0 +1,747 @@
+/* =========================================================
+   1. VALORES GENERALES
+   ========================================================= */
+/* --- Temas de color ---
+   acento: títulos y botones   tinta: textos
+   suave: fondos claritos      linea: bordes
+   El papel siempre es blanco, para no gastar tinta. */
+:root,
+[data-tema="frambuesa"] {
+  --acento: #a3234f;
+  --tinta: #33202a;
+  --suave: #f9e4ea;
+  --linea: #e3bfca;
+}
+
+[data-tema="lavanda"] {
+  --acento: #5f3f9e;
+  --tinta: #2a2438;
+  --suave: #ece6f8;
+  --linea: #c9bde5;
+}
+
+[data-tema="cielo"] {
+  --acento: #1d5c88;
+  --tinta: #1c2b36;
+  --suave: #e0eef8;
+  --linea: #afcde2;
+}
+
+[data-tema="menta"] {
+  --acento: #28664a;
+  --tinta: #1f2d27;
+  --suave: #e1f1e8;
+  --linea: #aed1be;
+}
+
+/* --- Tipos de letra ---
+   Cada opción combina una letra para títulos y otra para textos.
+   tamano-titulo compensa que unas letras son más grandes que otras. */
+:root,
+[data-letra="elegante"] {
+  --letra-titulo: "Yeseva One", Georgia, serif;
+  --letra-texto: "Figtree", "Segoe UI", Arial, sans-serif;
+  --peso-titulo: 400;
+  --tamano-titulo: 1;
+}
+
+[data-letra="clasica"] {
+  --letra-titulo: "Cormorant Garamond", Georgia, serif;
+  --letra-texto: "Lora", Georgia, serif;
+  --peso-titulo: 700;
+  --tamano-titulo: 1.12;
+}
+
+[data-letra="redondeada"] {
+  --letra-titulo: "Fredoka", "Segoe UI", sans-serif;
+  --letra-texto: "Nunito", "Segoe UI", sans-serif;
+  --peso-titulo: 600;
+  --tamano-titulo: 1;
+}
+
+[data-letra="cursiva"] {
+  --letra-titulo: "Pacifico", "Segoe Script", cursive;
+  --letra-texto: "Quicksand", "Segoe UI", sans-serif;
+  --peso-titulo: 400;
+  --tamano-titulo: 0.85;
+}
+
+[data-letra="manuscrita"] {
+  --letra-titulo: "Caveat", "Segoe Print", cursive;
+  --letra-texto: "Patrick Hand", "Segoe Print", cursive;
+  --peso-titulo: 700;
+  --tamano-titulo: 1.25;
+}
+
+:root {
+  /* Margen interno de cada hoja (el mínimo pedido es 0.35in) */
+  --margen: 0.45in;
+
+  /* Tamaño de la hoja en pantalla: app.js lo calcula para que quepa */
+  --escala: 0.6;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Evita que el celular agrande letras por su cuenta: descuadraría las hojas */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--tinta);
+  font-family: var(--letra-texto);
+}
+
+/* =========================================================
+   2. LAS HOJAS (iguales en pantalla y en papel)
+   ========================================================= */
+.hoja {
+  width: 8.5in;
+  height: 11in;
+  padding: var(--margen);
+  overflow: hidden;
+  background: #fff;
+  font-family: var(--letra-texto);
+  font-variant-numeric: lining-nums; /* todos los números a la misma altura */
+  /* Mide las letras igual en pantalla y en el PDF */
+  text-rendering: geometricPrecision;
+  /* Pide al navegador que respete los colores al imprimir */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Marco de la foto. app.js calcula el tamaño y la posición de la imagen */
+.foto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--suave);
+  border-radius: 0.12in;
+  overflow: hidden;
+}
+
+.invitacion {
+  margin: 0;
+  color: var(--acento);
+}
+
+.foto img {
+  position: absolute;
+  max-width: none;
+}
+
+.foto .invitacion {
+  background: transparent;
+  font-family: inherit;
+  padding: 0.14in 0.24in;
+  border: 1.5px dashed var(--acento);
+  border-radius: 0.1in;
+  font-size: 14pt;
+}
+
+/* --- Portada --- */
+.portada {
+  display: grid;
+  grid-template-rows: 6.9in minmax(0, 1fr);
+  gap: 0.3in;
+}
+
+/* --ajuste vale 1; app.js lo baja si el texto es muy largo */
+.portada-textos {
+  --ajuste: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Dos espacios flexibles que centran los textos */
+.portada-textos::before,
+.portada-textos::after {
+  content: "";
+  margin: auto;
+}
+
+.portada-anio {
+  margin: 0;
+  color: var(--acento);
+  font-family: var(--letra-titulo);
+  font-size: calc(84pt * var(--ajuste) * var(--tamano-titulo));
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+}
+
+.portada-titulo {
+  margin: 0.16in 0 0;
+  font-family: var(--letra-titulo);
+  font-size: calc(26pt * var(--ajuste) * var(--tamano-titulo));
+  font-weight: var(--peso-titulo);
+  line-height: 1.25;
+}
+
+.portada-frase {
+  margin: 0.1in 0 0;
+  font-size: calc(14pt * var(--ajuste));
+  line-height: 1.4;
+}
+
+/* --- Meses --- */
+.mes {
+  display: grid;
+  /* foto | nombre | días de la semana | cuadrícula (lo que sobra) */
+  grid-template-rows: 4.45in 0.85in 0.3in minmax(0, 1fr);
+}
+
+.mes-encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--acento);
+  font-family: var(--letra-titulo);
+}
+
+.mes-nombre {
+  margin: 0;
+  font-size: calc(40pt * var(--tamano-titulo));
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+}
+
+.mes-anio {
+  margin: 0;
+  font-size: calc(20pt * var(--tamano-titulo));
+  font-weight: var(--peso-titulo);
+}
+
+.semana,
+.cuadricula {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: 0.05in;
+}
+
+.semana {
+  align-items: center;
+  font-size: 9.5pt;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Las filas se reparten el alto: caben igual 5 que 6 */
+.cuadricula {
+  grid-auto-rows: minmax(0, 1fr);
+  row-gap: 0.05in;
+}
+
+/* Cada día es un botón, para poder hacer clic en él */
+.dia {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0.05in 0.07in;
+  overflow: hidden;
+  border: 1px solid var(--linea);
+  border-radius: 0.06in;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.dia-arriba {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 0.19in;
+}
+
+.dia-numero {
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dia-icono {
+  font-size: 13pt;
+  line-height: 1;
+}
+
+/* Ocupa lo que queda de la casilla. --ajuste funciona como en la portada */
+.dia-texto {
+  --ajuste: 1;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin-top: 0.02in;
+  overflow: hidden;
+  color: var(--tinta);
+  font-size: calc(8pt * var(--ajuste));
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.domingo { color: var(--acento); }
+.dia.domingo { background: var(--suave); }
+
+/* =========================================================
+   3. SOLO EN PANTALLA
+   ========================================================= */
+@media screen {
+  body {
+    display: grid;
+    grid-template-columns: 21rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh; /* descuenta las barras del navegador en tabletas */
+    background: #e9e4e8;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+    background: #fff;
+  }
+
+  /* Solo se desliza esta parte: "Crear mi PDF" queda siempre a la vista */
+  .panel-contenido {
+    flex: 1;
+    min-height: 0;
+    margin: 0 -0.5rem;
+    padding: 0 0.5rem 0.5rem;
+    overflow-y: auto;
+  }
+
+  .editor {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--linea);
+  }
+
+  .editor h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+  }
+
+  .editor p {
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  label {
+    display: block;
+    margin: 0.75rem 0 0.3rem;
+    font-weight: 600;
+  }
+
+  input[type="text"],
+  textarea {
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid #927f8a;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    resize: none;
+  }
+
+  input[type="range"] {
+    display: block;
+    width: 100%;
+    height: 1.5rem;
+    margin: 0;
+    accent-color: var(--acento);
+  }
+
+  .fila-botones {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .editor .aviso:not(:empty) { margin-top: 0.75rem; }
+
+  .aviso { margin: 0; }
+
+  .aviso:not(:empty) {
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.5rem;
+    background: #fff0c9;
+    color: #4f3500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+
+  .opciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .opciones button {
+    border-color: #b9a9b2;
+    background: #fff;
+    text-align: left;
+  }
+
+  .opciones button[aria-pressed="true"] {
+    border-color: var(--acento);
+    box-shadow: inset 0 0 0 1px var(--acento);
+  }
+
+  /* Cada botón muestra su propio color o su propia letra */
+  .opciones [data-tema]::before {
+    content: "";
+    display: inline-block;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-right: 0.5rem;
+    border: 0.3rem solid var(--acento);
+    border-radius: 50%;
+    background: var(--suave);
+    vertical-align: -0.2rem;
+  }
+
+  .opciones [data-letra] {
+    font-family: var(--letra-titulo);
+    font-size: calc(1.15rem * var(--tamano-titulo));
+    font-weight: var(--peso-titulo);
+    line-height: 1.2;
+  }
+
+  #estado-guardado {
+    min-height: 1.3rem;
+    margin: 0;
+    text-align: center;
+  }
+
+  .nota {
+    margin: 0.3rem 0 0;
+    font-size: 0.875rem;
+  }
+
+  [hidden] { display: none !important; }
+
+  .panel h1 {
+    margin: 0;
+    color: var(--acento);
+    font-family: var(--letra-titulo);
+    font-size: 1.6rem;
+    font-weight: 400;
+    line-height: 1.15;
+  }
+
+  .lista-hojas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  /* La portada ocupa todo el ancho; los meses van de tres en tres */
+  .lista-hojas button:first-child { grid-column: 1 / -1; }
+
+  button {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid var(--tinta);
+    outline-offset: 2px;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .lista-hojas button {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.94rem;
+    background: transparent;
+    text-align: left;
+  }
+
+  .lista-hojas button:hover { background: var(--suave); }
+
+  .lista-hojas button[aria-current="true"] {
+    background: var(--suave);
+    color: var(--acento);
+    font-weight: 700;
+  }
+
+  .boton {
+    border-color: #b9a9b2;
+    background: #fff;
+  }
+
+  .boton:hover:enabled { border-color: var(--acento); }
+
+  .boton-principal {
+    background: var(--acento);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .boton-principal:hover:enabled { background: color-mix(in srgb, var(--acento), #000 20%); }
+
+  .vista {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1rem;
+    min-width: 0;
+    padding: 1rem 1.5rem 1.5rem;
+  }
+
+  .navegacion {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .navegacion p {
+    min-width: 9.5rem;
+    margin: 0;
+    text-align: center;
+  }
+
+  .escenario {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* Hueco con el tamaño final de la hoja ya reducida */
+  .hojas {
+    position: relative;
+    width: calc(8.5in * var(--escala));
+    height: calc(11in * var(--escala));
+    box-shadow: 0 4px 24px rgb(51 32 42 / 0.2);
+  }
+
+  /* La hoja conserva su tamaño real y solo se ve más pequeña,
+     así la vista previa coincide con el PDF */
+  .hoja {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: scale(var(--escala));
+    transform-origin: 0 0;
+  }
+
+  /* Las otras hojas se ocultan, pero siguen ahí para poder medirlas */
+  .hoja:not(.activa) { visibility: hidden; }
+
+  .foto .invitacion { cursor: pointer; }
+  .foto .invitacion:hover { background: #fff; }
+  .portada-titulo, .portada-frase { cursor: text; }
+
+  .dia { cursor: pointer; }
+  .dia:hover { border-color: var(--acento); }
+
+  /* Un "+" invita a llenar los días vacíos */
+  .dia:not(.con-fecha):is(:hover, :focus-visible) .dia-icono::after {
+    content: "+";
+    color: var(--acento);
+  }
+
+  .dialogo {
+    width: min(30rem, calc(100vw - 2rem));
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 0.9rem;
+    color: inherit;
+    line-height: 1.5;
+  }
+
+  .dialogo::backdrop { background: rgb(51 32 42 / 0.55); }
+
+  .dialogo h2 {
+    margin: 0;
+    color: var(--acento);
+    font-family: var(--letra-titulo);
+    font-size: 1.5rem;
+    font-weight: 400;
+  }
+
+  .dialogo dl { margin: 1rem 0; }
+
+  .dialogo dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--linea);
+  }
+
+  .dialogo dd {
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .iconos {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .iconos button {
+    padding: 0;
+    background: #fff;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .iconos button:hover { background: var(--suave); }
+
+  .iconos button[aria-pressed="true"] {
+    border-color: var(--acento);
+    background: var(--suave);
+  }
+
+  .boton-borrar { margin-right: auto; }
+
+  .dialogo-botones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1.25rem;
+  }
+}
+
+/* --- Celular, vertical o acostado ---
+   Las partes del panel se reparten en una sola columna:
+   lista de hojas, vista previa y luego los controles. */
+@media screen and (max-width: 760px), screen and (max-height: 500px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    background: #fff;
+  }
+
+  /* "contents" hace como si estas cajas no existieran, para poder
+     ordenar lo que llevan dentro */
+  .panel,
+  .panel-contenido { display: contents; }
+
+  .panel h1,
+  .nota-laptop,
+  .editor,
+  #aviso-navegador,
+  #aviso-guardado,
+  #estado-guardado,
+  #btn-pdf {
+    width: calc(100% - 2rem);
+    max-width: 34rem;
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .panel h1 { margin-top: 1rem; }
+  .nota-laptop { margin-top: 0.25rem; }
+  #aviso-navegador:not(:empty) { margin-top: 0.75rem; }
+
+  /* Tira que se desliza con el dedo */
+  .lista-hojas {
+    position: relative;
+    display: flex;
+    flex: none;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+  }
+
+  .lista-hojas button {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.8rem;
+  }
+
+  .vista {
+    display: block;
+    padding: 0.75rem 0.5rem 1rem;
+    background: #e9e4e8;
+  }
+
+  .navegacion {
+    justify-content: space-between;
+    max-width: 34rem;
+    margin: 0 auto 0.75rem;
+  }
+
+  .navegacion p { min-width: 0; }
+
+  .escenario {
+    max-width: 34rem;
+    margin: 0 auto;
+  }
+
+  /* La foto va antes que los textos, para verla mientras la mueves */
+  .editor { order: 2; }
+  .editor-foto { order: 1; border-top: 0; }
+  #aviso-guardado,
+  #estado-guardado,
+  #btn-pdf { order: 3; }
+
+  #aviso-guardado:not(:empty) { margin-top: 1rem; }
+  #estado-guardado { margin-top: 1rem; }
+  #btn-pdf { margin-top: 0.5rem; margin-bottom: 1.5rem; }
+
+  input[type="range"] { height: 2.75rem; }
+  .dialogo { padding: 1.25rem; }
+}
+
+/* =========================================================
+   4. SOLO AL IMPRIMIR
+   ========================================================= */
+@page {
+  size: 8.5in 11in; /* carta vertical */
+  margin: 0;        /* el margen ya está dentro de cada hoja */
+}
+
+@media print {
+  .panel,
+  .navegacion,
+  .dialogo,
+  .invitacion {
+    display: none !important;
+  }
+
+  /* Una pizca menos de alto, tomada del margen de abajo: así un
+     redondeo del navegador no crea hojas en blanco */
+  .hoja {
+    height: 10.98in;
+    padding-bottom: calc(var(--margen) - 0.02in);
+    break-inside: avoid;
+  }
+
+  .dia { outline: none; }
+
+  /* Salto de página entre hojas, pero no tras la última:
+     así no aparece una página 14 en blanco */
+  .hoja:not(:last-child) { break-after: page; }
+}
