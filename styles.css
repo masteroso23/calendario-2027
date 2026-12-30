@@ -4,6 +4,7 @@
 /* --- Temas de color ---
    acento: títulos y botones   tinta: textos
    suave: fondos claritos      linea: bordes
+   resalte: días especiales
    El papel siempre es blanco, para no gastar tinta. */
 :root,
 [data-tema="frambuesa"] {
@@ -11,6 +12,7 @@
   --tinta: #33202a;
   --suave: #f9e4ea;
   --linea: #e3bfca;
+  --resalte: #f0b4c7;
 }
 
 [data-tema="lavanda"] {
@@ -18,6 +20,7 @@
   --tinta: #2a2438;
   --suave: #ece6f8;
   --linea: #c9bde5;
+  --resalte: #cdbcef;
 }
 
 [data-tema="cielo"] {
@@ -25,6 +28,7 @@
   --tinta: #1c2b36;
   --suave: #e0eef8;
   --linea: #afcde2;
+  --resalte: #a9d1ec;
 }
 
 [data-tema="menta"] {
@@ -32,6 +36,7 @@
   --tinta: #1f2d27;
   --suave: #e1f1e8;
   --linea: #aed1be;
+  --resalte: #a9dabf;
 }
 
 /* --- Tipos de letra ---
@@ -74,8 +79,11 @@
 }
 
 :root {
-  /* Margen interno de cada hoja (el mínimo pedido es 0.35in) */
+  /* Margen a los lados y abajo (el mínimo pedido es 0.35in) */
   --margen: 0.45in;
+
+  /* Margen de arriba, libre para los agujeros o la espiral */
+  --margen-engargolar: 0.75in;
 
   /* Tamaño de la hoja en pantalla: app.js lo calcula para que quepa */
   --escala: 0.6;
@@ -101,7 +109,7 @@ body {
 .hoja {
   width: 8.5in;
   height: 11in;
-  padding: var(--margen);
+  padding: var(--margen-engargolar) var(--margen) var(--margen);
   overflow: hidden;
   background: #fff;
   font-family: var(--letra-texto);
@@ -145,7 +153,7 @@ body {
 /* --- Portada --- */
 .portada {
   display: grid;
-  grid-template-rows: 6.9in minmax(0, 1fr);
+  grid-template-rows: 6.6in minmax(0, 1fr);
   gap: 0.3in;
 }
 
@@ -193,7 +201,7 @@ body {
 .mes {
   display: grid;
   /* foto | nombre | días de la semana | cuadrícula (lo que sobra) */
-  grid-template-rows: 4.45in 0.85in 0.3in minmax(0, 1fr);
+  grid-template-rows: 4.15in 0.85in 0.3in minmax(0, 1fr);
 }
 
 .mes-encabezado {
@@ -239,6 +247,8 @@ body {
 
 /* Cada día es un botón, para poder hacer clic en él */
 .dia {
+  position: relative;
+  isolation: isolate; /* mantiene el corazón detrás del texto */
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -291,6 +301,26 @@ body {
 .domingo { color: var(--acento); }
 .dia.domingo { background: var(--suave); }
 
+/* --- Días que resaltan --- */
+.dia.resalte-color,
+.dia.resalte-corazon {
+  /* El borde crece 1px y el relleno baja 1px: el texto no se mueve */
+  padding: calc(0.05in - 1px) calc(0.07in - 1px);
+  border: 2px solid var(--acento);
+  color: var(--tinta);
+}
+
+.dia.resalte-color { background: var(--resalte); }
+
+.dia-corazon {
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  fill: var(--resalte);
+}
+
 /* =========================================================
    3. SOLO EN PANTALLA
    ========================================================= */
@@ -337,7 +367,8 @@ body {
     line-height: 1.45;
   }
 
-  label {
+  label,
+  .etiqueta {
     display: block;
     margin: 0.75rem 0 0.3rem;
     font-weight: 600;
@@ -397,6 +428,13 @@ body {
   .opciones button[aria-pressed="true"] {
     border-color: var(--acento);
     box-shadow: inset 0 0 0 1px var(--acento);
+  }
+
+  .opciones-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .opciones-tres button {
+    padding: 0.5rem 0.25rem;
+    text-align: center;
   }
 
   /* Cada botón muestra su propio color o su propia letra */
@@ -547,6 +585,21 @@ body {
     left: 0;
     transform: scale(var(--escala));
     transform-origin: 0 0;
+  }
+
+  /* Marca en pantalla la zona de los agujeros. No se imprime */
+  .hoja::before {
+    content: "Espacio para engargolar";
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: calc(var(--margen-engargolar) - 0.1in);
+    border-bottom: 1.5px dashed #a596a0;
+    color: #6f6069;
+    font: 11pt "Figtree", "Segoe UI", sans-serif;
   }
 
   /* Las otras hojas se ocultan, pero siguen ahí para poder medirlas */

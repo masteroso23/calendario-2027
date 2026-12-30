@@ -44,6 +44,7 @@
           <button id="btn-quitar-foto" class="boton" type="button">Quitar foto</button>
         </div>
         <p id="aviso-foto" class="aviso" role="alert"></p>
+        <p id="aviso-borrosa" class="aviso" role="status"></p>
 
         <div id="controles-foto">
           <label for="control-zoom">Zoom</label>
@@ -110,12 +111,25 @@
         <span data-para="iphone android">Para poner otro, toca el campo y usa los emojis de tu teclado.</span>
       </p>
 
+      <p id="titulo-resalte" class="etiqueta">Resaltar el día</p>
+      <div id="dia-resaltes" class="opciones opciones-tres" role="group" aria-labelledby="titulo-resalte"></div>
+
       <div class="dialogo-botones">
         <button id="btn-borrar-dia" class="boton boton-borrar" type="button">Borrar</button>
         <button id="btn-cancelar-dia" class="boton" type="button">Cancelar</button>
         <button class="boton-principal" type="submit">Guardar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- CONFIRMAR antes de quitar una foto -->
+  <dialog id="dialogo-quitar" class="dialogo" aria-labelledby="titulo-quitar">
+    <h2 id="titulo-quitar">¿Quitar esta foto?</h2>
+    <p>Se borrará de esta hoja junto con su zoom y su posición. Tu foto original no se toca.</p>
+    <div class="dialogo-botones">
+      <button id="btn-cancelar-quitar" class="boton" type="button">Cancelar</button>
+      <button id="btn-confirmar-quitar" class="boton-principal" type="button">Quitar foto</button>
+    </div>
   </dialog>
 
   <!-- INSTRUCCIONES antes de imprimir -->

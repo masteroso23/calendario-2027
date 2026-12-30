@@ -31,6 +31,15 @@ const FOTO_MAXIMO = 2400;
 // Corazones rosas y rojos, cada uno con una forma distinta.
 const ICONOS = ["❤️", "💕", "💞", "💓", "💗", "💖", "💘", "💝", "❣️", "💌", "❤️‍🔥", "❤️‍🩹"];
 
+// Formas de resaltar un día. "" es un día normal.
+const RESALTES = { "": "Normal", color: "Color", corazon: "Corazón" };
+const DIBUJO_CORAZON =
+  '<svg class="dia-corazon" viewBox="0 0 24 21" aria-hidden="true">' +
+  '<path d="M12 20.5C5 15 1 11.3 1 6.8 1 3.4 3.6 1 6.7 1 8.9 1 10.9 2.2 12 4.2 13.1 2.2 15.1 1 17.3 1 20.4 1 23 3.4 23 6.8 23 11.3 19 15 12 20.5Z"/></svg>';
+
+// Con menos puntos por pulgada, una foto impresa empieza a verse borrosa.
+const NITIDEZ_MINIMA = 150;
+
 // Los colores y las letras de cada opción están al inicio de styles.css.
 const TEMAS = { frambuesa: "Frambuesa", lavanda: "Lavanda", cielo: "Cielo", menta: "Menta" };
 const LETRAS = {
@@ -56,13 +65,14 @@ const estado = {
   // x, y: posición de 0 a 1; 0.5 es el centro.
   fotos: NOMBRES_HOJAS.map(() => null),
 
-  // Ejemplo: "2027-02-14": { texto: "Cena", icono: "🌹" }
+  // Ejemplo: "2027-02-14": { texto: "Cena", icono: "💕", resalte: "corazon" }
   fechas: {},
 };
 
 // Cosas de la pantalla que no hace falta guardar.
 let hojaActiva = 0;
 let fechaAbierta = "";
+let resalteElegido = "";
 
 /* =========================================================
    3. ATAJOS
@@ -79,16 +89,30 @@ function crear(etiqueta, clase = "", texto = "") {
 
 const hojaNumero = (numero) => buscar("hojas").children[numero];
 
-// Achica la letra poco a poco hasta que el texto quepa en su espacio.
-function ajustarTexto(elemento) {
-  for (let ajuste = 100; ajuste >= 60; ajuste -= 5) {
-    elemento.style.setProperty("--ajuste", ajuste / 100);
-    if (elemento.scrollHeight <= elemento.clientHeight) return;
-  }
+// Busca la letra más grande con la que el texto cabe en su espacio.
+function ajustarTexto(elemento, maximo = 1) {
+  const cabe = () => elemento.scrollHeight <= elemento.clientHeight &&
+    elemento.scrollWidth <= elemento.clientWidth;
+
+  const probar = (desde, hasta, partirPalabras) => {
+    elemento.style.overflowWrap = partirPalabras ? "anywhere" : "normal";
+    for (let ajuste = Math.round(desde * 100); ajuste >= hasta * 100; ajuste -= 5) {
+      elemento.style.setProperty("--ajuste", ajuste / 100);
+      if (cabe()) return true;
+    }
+    return false;
+  };
+
+  // Primero sin partir palabras; si no hay modo, partiéndolas.
+  return probar(maximo, 0.85, false) || probar(1, 0.6, true);
 }
 
+// Los textos cortos de un día pueden crecer hasta 35 %.
+const ajustarTextoDia = (elemento) => ajustarTexto(elemento, 1.35);
+
 function ajustarTodosLosTextos() {
-  document.querySelectorAll(".portada-textos, .con-fecha .dia-texto").forEach(ajustarTexto);
+  ajustarTexto(document.querySelector(".portada-textos"));
+  document.querySelectorAll(".con-fecha .dia-texto").forEach(ajustarTextoDia);
 }
 
 /* =========================================================
@@ -220,15 +244,21 @@ function dibujarPortada() {
 
 function dibujarFecha(clave) {
   const casilla = document.querySelector(`[data-fecha="${clave}"]`);
-  const { texto = "", icono = "" } = estado.fechas[clave] ?? {};
+  const { texto = "", icono = "", resalte = "" } = estado.fechas[clave] ?? {};
 
   casilla.classList.toggle("con-fecha", clave in estado.fechas);
-  casilla.setAttribute("aria-label", [nombreFecha(clave), icono, texto].filter(Boolean).join(", "));
+  casilla.classList.toggle("resalte-color", resalte === "color");
+  casilla.classList.toggle("resalte-corazon", resalte === "corazon");
+  casilla.querySelector(".dia-corazon")?.remove();
+  if (resalte === "corazon") casilla.insertAdjacentHTML("afterbegin", DIBUJO_CORAZON);
+
+  const descripcion = [nombreFecha(clave), icono, texto, resalte && "resaltado"];
+  casilla.setAttribute("aria-label", descripcion.filter(Boolean).join(", "));
   casilla.querySelector(".dia-icono").textContent = icono;
 
   const espacioTexto = casilla.querySelector(".dia-texto");
   espacioTexto.textContent = texto;
-  if (texto) ajustarTexto(espacioTexto);
+  if (texto) ajustarTextoDia(espacioTexto);
 }
 
 // Pone la imagen de una hoja, o la quita si ya no hay foto.
@@ -361,6 +391,7 @@ async function recibirFoto() {
 }
 
 function quitarFoto() {
+  buscar("dialogo-quitar").close();
   estado.fotos[hojaActiva] = null;
   dibujarFoto(hojaActiva);
   programarGuardado();
@@ -383,11 +414,12 @@ function moverFoto() {
    ========================================================= */
 function abrirDia(clave) {
   fechaAbierta = clave;
-  const { texto = "", icono = "" } = estado.fechas[clave] ?? {};
+  const { texto = "", icono = "", resalte = "" } = estado.fechas[clave] ?? {};
   buscar("titulo-dia").textContent = nombreFecha(clave);
   buscar("dia-texto").value = texto;
   buscar("btn-borrar-dia").hidden = !(clave in estado.fechas);
   ponerIcono(icono);
+  ponerResalte(resalte);
   contarLetras();
   buscar("dialogo-dia").showModal();
   buscar("dia-texto").focus();
@@ -405,6 +437,23 @@ function ponerIcono(icono) {
   });
 }
 
+function ponerResalte(resalte) {
+  resalteElegido = resalte;
+  [...buscar("dia-resaltes").children].forEach((boton) => {
+    boton.setAttribute("aria-pressed", boton.dataset.resalte === resalte);
+  });
+}
+
+function crearListaResaltes() {
+  Object.entries(RESALTES).forEach(([clave, nombre]) => {
+    const boton = crear("button", "", nombre);
+    boton.type = "button";
+    boton.dataset.resalte = clave;
+    boton.addEventListener("click", () => ponerResalte(clave));
+    buscar("dia-resaltes").append(boton);
+  });
+}
+
 // Se queda con el último emoji escrito y descarta letras y números.
 function ultimoEmoji(texto) {
   const partes = [...new Intl.Segmenter("es", { granularity: "grapheme" }).segment(texto)];
@@ -419,8 +468,10 @@ function guardarDia(evento) {
   const texto = buscar("dia-texto").value.trim().replace(/\s+/g, " ");
   const icono = ultimoEmoji(buscar("dia-icono").value);
 
-  // Sin texto ni ícono, el día vuelve a quedar en blanco.
-  if (texto || icono) estado.fechas[fechaAbierta] = { texto, icono };
+  const resalte = resalteElegido;
+
+  // Sin nada de esto, el día vuelve a quedar en blanco.
+  if (texto || icono || resalte) estado.fechas[fechaAbierta] = { texto, icono, resalte };
   else delete estado.fechas[fechaAbierta];
   cerrarDia();
 }
@@ -592,6 +643,7 @@ function actualizarPanel() {
   buscar("btn-quitar-foto").hidden = !hayFoto;
   buscar("controles-foto").hidden = !hayFoto;
   if (hayFoto) actualizarControlesFoto();
+  else buscar("aviso-borrosa").textContent = "";
 }
 
 function actualizarControlesFoto() {
@@ -604,6 +656,13 @@ function actualizarControlesFoto() {
   // Si la foto mide justo lo que el marco, no hay hacia dónde moverla.
   buscar("control-x").disabled = Math.abs(ancho - 1) < 0.005;
   buscar("control-y").disabled = Math.abs(alto - 1) < 0.005;
+
+  // Puntos de la foto que tocan en cada pulgada de papel (96 px = 1 in).
+  const marco = hojaNumero(hojaActiva).querySelector(".foto");
+  const nitidez = estado.fotos[hojaActiva].ancho / (marco.clientWidth / 96 * ancho);
+  buscar("aviso-borrosa").textContent = nitidez < NITIDEZ_MINIMA
+    ? "A este tamaño la foto puede imprimirse borrosa. Baja el zoom o usa una foto más grande."
+    : "";
 }
 
 function mostrarHoja(numero) {
@@ -714,6 +773,7 @@ function adaptarTextos() {
 buscar("hojas").append(crearPortada(), ...MESES.map((_, mes) => crearMes(mes)));
 crearListaHojas();
 crearListaIconos();
+crearListaResaltes();
 crearOpciones("lista-temas", "tema", TEMAS);
 crearOpciones("lista-letras", "letra", LETRAS);
 mostrarHoja(0);
@@ -743,7 +803,9 @@ buscar("campo-frase").addEventListener("input", (evento) => {
 
 buscar("btn-foto").addEventListener("click", elegirFoto);
 buscar("campo-foto").addEventListener("change", recibirFoto);
-buscar("btn-quitar-foto").addEventListener("click", quitarFoto);
+buscar("btn-quitar-foto").addEventListener("click", () => buscar("dialogo-quitar").showModal());
+buscar("btn-cancelar-quitar").addEventListener("click", () => buscar("dialogo-quitar").close());
+buscar("btn-confirmar-quitar").addEventListener("click", quitarFoto);
 ["control-zoom", "control-x", "control-y"].forEach((id) => {
   buscar(id).addEventListener("input", moverFoto);
 });
