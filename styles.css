@@ -107,6 +107,7 @@ body {
    2. LAS HOJAS (iguales en pantalla y en papel)
    ========================================================= */
 .hoja {
+  position: relative;
   width: 8.5in;
   height: 11in;
   padding: var(--margen-engargolar) var(--margen) var(--margen);
@@ -144,6 +145,7 @@ body {
 
 .foto img {
   position: absolute;
+  pointer-events: none; /* los clics y arrastres los recibe el marco */
   max-width: none;
 }
 
@@ -379,6 +381,42 @@ body {
   height: calc(100% - 4px);
   fill: var(--resalte);
 }
+
+/* --- Stickers: una capa encima de toda la hoja --- */
+.stickers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* deja pasar los clics a los días y las fotos */
+}
+
+/* app.js pone la posición, el tamaño y el giro, en pulgadas y grados */
+.sticker {
+  position: absolute;
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+.sticker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Orilla blanca, como la de una calcomanía recortada */
+.contorno * {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.contorno .trazo { stroke-width: 15; }
 
 /* =========================================================
    3. SOLO EN PANTALLA
@@ -681,7 +719,71 @@ body {
   /* Las otras hojas se ocultan, pero siguen ahí para poder medirlas */
   .hoja:not(.activa) { visibility: hidden; }
 
-  .foto { cursor: pointer; }
+  .foto,
+  .sticker {
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .foto:not(.vacia),
+  .sticker { cursor: grab; }
+
+  /* Con el dedo, la página se desliza normal. Solo se queda quieta al
+     arrastrar algo que tocaste antes para elegirlo */
+  .foto.moviendo,
+  .sticker.elegido { touch-action: none; }
+
+  .foto.moviendo::after {
+    content: "Arrastra para mover la foto";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.08in;
+    background: rgb(255 255 255 / 0.9);
+    font-size: 15pt;
+    text-align: center;
+  }
+
+  .sticker.elegido { outline: calc(2px / var(--escala)) dashed var(--acento); }
+
+  /* Círculo de la esquina, siempre del mismo tamaño en pantalla */
+  .sticker-asa {
+    position: absolute;
+    right: calc(-14px / var(--escala));
+    bottom: calc(-14px / var(--escala));
+    display: none;
+    width: calc(28px / var(--escala));
+    height: calc(28px / var(--escala));
+    border: calc(3px / var(--escala)) solid #fff;
+    border-radius: 50%;
+    background: var(--acento);
+    cursor: nwse-resize;
+    touch-action: none;
+  }
+
+  .sticker.elegido .sticker-asa { display: block; }
+
+  #lista-stickers svg {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+    margin: auto;
+  }
+
+  #lista-stickers button { background: #f1edf0; }
+
+  .controles-sticker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--linea);
+  }
+
+  .controles-sticker label { margin-top: 0; }
   .foto .invitacion { cursor: pointer; }
 
   /* La foto que estás editando, cuando hay varias */
@@ -848,6 +950,19 @@ body {
   #btn-pdf { margin-top: 0.5rem; margin-bottom: 1.5rem; }
 
   input[type="range"] { height: 2.75rem; }
+
+  /* Barra fija abajo, para ver el sticker mientras lo ajustas */
+  .controles-sticker {
+    position: fixed;
+    z-index: 1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 0.25rem 0.75rem;
+    padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: 0 -4px 20px rgb(51 32 42 / 0.2);
+  }
   .dialogo { padding: 1.25rem; }
 }
 
@@ -875,11 +990,15 @@ body {
     break-inside: avoid;
   }
 
-  .dia { outline: none; }
+  .dia,
+  .sticker { outline: none; }
 
-  /* Los espacios sin foto no se imprimen y los demás se centran */
-  .foto.vacia { display: none; }
-  .fotos:not(:has(.foto:not(.vacia))) { background: none; }
+  .sticker-asa { display: none; }
+
+  /* Con una sola foto, el espacio vacío se imprime como un rectángulo
+     de color. En los demás diseños no sale y las otras fotos se centran */
+  .fotos:not([data-diseno="una"]) .foto.vacia { display: none; }
+  [data-diseno="polaroid"]:not(:has(.foto:not(.vacia))) { background: none; }
 
   [data-diseno="collage"] .foto.vacia:first-child ~ .foto { grid-column: 1 / 3; }
   [data-diseno="collage"]:has(.foto.vacia:first-child) .foto {

@@ -65,6 +65,13 @@
         </div>
       </section>
 
+      <section class="editor">
+        <h2 id="titulo-stickers">Stickers</h2>
+        <div id="lista-stickers" class="iconos" role="group" aria-labelledby="titulo-stickers"></div>
+        <p class="nota" data-para="compu">Haz clic en uno para ponerlo. Arrástralo para moverlo, y usa el círculo de su esquina para girarlo y cambiar su tamaño.</p>
+        <p class="nota" data-para="iphone android">Toca uno para ponerlo. Para mover uno que ya pusiste, tócalo primero y luego arrástralo.</p>
+      </section>
+
       <!-- Solo se ve cuando la hoja elegida es un mes -->
       <section id="ayuda-fechas" class="editor">
         <h2>Fechas especiales</h2>
@@ -82,6 +89,20 @@
         <div id="lista-letras" class="opciones" role="group" aria-labelledby="titulo-letras"></div>
       </section>
     </div>
+
+    <!-- Solo se ve cuando hay un sticker elegido -->
+    <section id="controles-sticker" class="controles-sticker" aria-label="Sticker elegido" hidden>
+      <div>
+        <label for="sticker-tamano">Tamaño</label>
+        <input id="sticker-tamano" type="range" step="0.05">
+      </div>
+      <div>
+        <label for="sticker-giro">Girar</label>
+        <input id="sticker-giro" type="range" min="-180" max="180" step="1">
+      </div>
+      <button id="btn-borrar-sticker" class="boton" type="button">Borrar sticker</button>
+      <button id="btn-listo-sticker" class="boton" type="button">Listo</button>
+    </section>
 
     <p id="aviso-guardado" class="aviso" role="alert"></p>
     <p id="estado-guardado" class="nota" role="status"></p>

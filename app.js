@@ -56,6 +56,84 @@ const DISENOS = {
 };
 const MAXIMO_FOTOS = 3;
 
+// Stickers. Cada dibujo ocupa 100 de ancho por "alto" (100 si no se dice).
+const CORAZON = "M50 88C20 65 8 48 8 31 8 17 19 8 31 8 39 8 46 12 50 20 54 12 61 8 69 8 81 8 92 17 92 31 92 48 80 65 50 88Z";
+const STICKERS = {
+  corazon: {
+    nombre: "Corazón",
+    dibujo: `<path fill="#e4365c" d="${CORAZON}"/>` +
+      '<path class="trazo" fill="none" stroke="#ffb3c4" stroke-width="6" stroke-linecap="round" d="M21 33Q21 21 32 20"/>',
+  },
+  corazones: {
+    nombre: "Dos corazones",
+    dibujo: `<path fill="#f58fab" transform="translate(40 4) rotate(12 28 28) scale(.54)" d="${CORAZON}"/>` +
+      `<path fill="#e4365c" transform="translate(3 28) rotate(-10 34 34) scale(.68)" d="${CORAZON}"/>`,
+  },
+  flor: {
+    nombre: "Flor",
+    // Centro de cada pétalo, alrededor de (50, 50).
+    dibujo: [[50, 26], [72.8, 42.6], [64.1, 69.4], [35.9, 69.4], [27.2, 42.6]]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="18" fill="#f58fab"/>`).join("") +
+      '<circle cx="50" cy="50" r="13" fill="#ffd257"/>',
+  },
+  tulipan: {
+    nombre: "Tulipán",
+    dibujo: '<path class="trazo" fill="none" stroke="#4f9a68" stroke-width="6" stroke-linecap="round" d="M50 50V90"/>' +
+      '<path fill="#6bb583" d="M50 88C30 86 24 72 24 60 40 62 50 72 50 88ZM50 88C70 86 76 72 76 60 60 62 50 72 50 88Z"/>' +
+      '<path fill="#ee5a7d" d="M28 12Q40 16 41 26 44 14 50 8 56 14 59 26 60 16 72 12 78 54 50 54 22 54 28 12Z"/>',
+  },
+  estrella: {
+    nombre: "Estrella",
+    dibujo: '<path fill="#ffc83d" stroke="#ffc83d" stroke-width="6" stroke-linejoin="round" ' +
+      'd="M50 12L61 37 88 40 68 58 74 85 50 71 26 85 32 58 12 40 39 37Z"/>',
+  },
+  brillos: {
+    nombre: "Brillos",
+    dibujo: '<path fill="#ffc83d" d="M40 18Q44 52 74 58 44 64 40 94 36 64 6 58 36 52 40 18Z"/>' +
+      '<path fill="#ffd97a" d="M76 6Q78 22 94 25 78 28 76 44 74 28 58 25 74 22 76 6Z"/>',
+  },
+  mono: {
+    nombre: "Moño",
+    dibujo: '<path fill="#d94a73" d="M46 48L24 90 38 86 46 94 54 56ZM54 48L76 90 62 86 54 94 46 56Z"/>' +
+      '<path fill="#f0759a" d="M50 42C34 18 10 16 8 26 5 38 6 52 10 60 16 68 36 60 50 42ZM50 42C66 18 90 16 92 26 95 38 94 52 90 60 84 68 64 60 50 42Z"/>' +
+      '<rect x="40" y="32" width="20" height="21" rx="7" fill="#d94a73"/>',
+  },
+  cinta: {
+    nombre: "Cinta adhesiva",
+    alto: 32,
+    dibujo: '<path fill="#f9b4c6" d="M6 5H94L91 10 94 16 91 22 94 27H6L9 22 6 16 9 10Z"/>' +
+      [20, 35, 50, 65, 80].map((x) => `<circle cx="${x}" cy="16" r="4" fill="#fff"/>`).join(""),
+  },
+  nube: {
+    nombre: "Nube",
+    alto: 70,
+    dibujo: '<path fill="#a8d5f2" d="M26 62A19 19 0 0 1 24 25 24 24 0 0 1 68 20 21 21 0 1 1 74 62Z"/>',
+  },
+  luna: {
+    nombre: "Luna",
+    dibujo: '<path fill="#ffd257" d="M58 8A42 42 0 1 0 92 64 36 36 0 0 1 58 8Z"/>',
+  },
+  sol: {
+    nombre: "Sol",
+    dibujo: [0, 45, 90, 135, 180, 225, 270, 315]
+      .map((giro) => '<path class="trazo" fill="none" stroke="#ffa94d" stroke-width="7" stroke-linecap="round" ' +
+        `d="M50 12V20" transform="rotate(${giro} 50 50)"/>`).join("") +
+      '<circle cx="50" cy="50" r="22" fill="#ffc83d"/>',
+  },
+  carta: {
+    nombre: "Carta de amor",
+    alto: 76,
+    dibujo: '<rect x="7" y="7" width="86" height="62" rx="6" fill="#fbd3de"/>' +
+      '<path fill="none" stroke="#e58aa5" stroke-width="3" stroke-linejoin="round" d="M9 11L50 44 91 11"/>' +
+      `<path fill="#e4365c" transform="translate(35 27) scale(.3)" d="${CORAZON}"/>`,
+  },
+};
+
+// Medidas en pulgadas. El margen de arriba es el mismo de styles.css;
+// los otros evitan la orilla que las impresoras caseras no alcanzan.
+const ZONA_STICKERS = { izquierda: 0.35, derecha: 8.15, arriba: 0.75, abajo: 10.65 };
+const TAMANO_STICKER = { minimo: 0.5, inicial: 1.2, maximo: 4 };
+
 // Formas de resaltar un día. "" es un día normal.
 const RESALTES = { "": "Normal", color: "Color", corazon: "Corazón" };
 const DIBUJO_CORAZON =
@@ -95,6 +173,10 @@ const estado = {
   // x, y: posición de 0 a 1; 0.5 es el centro.
   fotos: NOMBRES_HOJAS.map(() => Array(MAXIMO_FOTOS).fill(null)),
 
+  // Una lista por hoja. Cada sticker es { tipo, x, y, tamano, giro };
+  // x, y es su centro, en pulgadas desde la esquina de la hoja.
+  stickers: NOMBRES_HOJAS.map(() => []),
+
   // Ejemplo: "2027-02-14": { texto: "Cena", icono: "💕", resalte: "corazon" }
   fechas: {},
 };
@@ -102,6 +184,7 @@ const estado = {
 // Cosas de la pantalla que no hace falta guardar.
 let hojaActiva = 0;
 let espacioActivo = 0; // cuál de las fotos de la hoja se está editando
+let stickerActivo = -1; // -1: ninguno
 let fechaAbierta = "";
 let resalteElegido = "";
 
@@ -189,7 +272,9 @@ function crearZonaFotos(cantidad) {
     marco.addEventListener("click", () => {
       elegirEspacio(espacio);
       if (!fotoActiva()) elegirFoto();
+      else if (usandoDedo) marco.classList.add("moviendo");
     });
+    marco.addEventListener("pointerdown", (evento) => arrastrarFoto(evento, espacio));
     zona.append(marco);
   }
   return zona;
@@ -204,7 +289,7 @@ function crearPortada() {
   frase.addEventListener("click", () => buscar("campo-frase").focus());
 
   textos.append(crear("p", "portada-anio", ANIO), titulo, frase);
-  hoja.append(crearZonaFotos(1), textos);
+  hoja.append(crearZonaFotos(1), textos, crear("div", "stickers"));
   return hoja;
 }
 
@@ -242,7 +327,7 @@ function crearMes(mes) {
     cuadricula.append(casilla);
   }
 
-  hoja.append(crearZonaFotos(MAXIMO_FOTOS), encabezado, semana, cuadricula);
+  hoja.append(crearZonaFotos(MAXIMO_FOTOS), encabezado, semana, cuadricula, crear("div", "stickers"));
   return hoja;
 }
 
@@ -253,6 +338,7 @@ function dibujarTodo() {
   dibujarApariencia();
   dibujarPortada();
   estado.fotos.forEach((_, numero) => dibujarFotos(numero));
+  estado.stickers.forEach((_, numero) => dibujarStickers(numero));
   document.querySelectorAll(".dia").forEach((casilla) => dibujarFecha(casilla.dataset.fecha));
   actualizarPanel();
 }
@@ -463,6 +549,36 @@ function moverFoto() {
   actualizarControlesFoto();
 }
 
+function arrastrarFoto(evento, espacio) {
+  const foto = estado.fotos[hojaActiva][espacio];
+  const marco = evento.currentTarget;
+  if (!foto) return;
+  // Con el dedo hay que tocar antes la foto; si no, se desliza la página.
+  if (usandoDedo && !marco.classList.contains("moviendo")) return;
+
+  elegirEspacio(espacio);
+  const { ancho, alto } = medidasFoto(hojaActiva, espacio);
+  const inicio = { x: foto.x, y: foto.y };
+  const limitar = (valor) => Math.min(Math.max(valor, 0), 1);
+  // Convierte pulgadas arrastradas en posición de 0 a 1. Si la foto mide
+  // lo mismo que el marco, en esa dirección no hay hacia dónde moverla.
+  const mover = (posicion, pulgadas, pixelesMarco, medida) => {
+    const libre = Math.abs(medida - 1);
+    return libre < 0.005 ? posicion : limitar(posicion + pulgadas * 96 / pixelesMarco / libre);
+  };
+
+  arrastrar(evento, (punto, origen) => {
+    foto.x = mover(inicio.x, punto.x - origen.x, marco.clientWidth, ancho);
+    foto.y = mover(inicio.y, punto.y - origen.y, marco.clientHeight, alto);
+    acomodarFoto(hojaActiva, espacio);
+    actualizarControlesFoto();
+  });
+}
+
+function dejarDeMoverFoto() {
+  document.querySelector(".foto.moviendo")?.classList.remove("moviendo");
+}
+
 // --- Diseño de la página ---
 function elegirEspacio(espacio) {
   espacioActivo = espacio;
@@ -588,7 +704,203 @@ function crearListaIconos() {
 }
 
 /* =========================================================
-   9. COLORES Y LETRAS
+   9. ARRASTRAR Y STICKERS
+   ========================================================= */
+let usandoDedo = false;   // false: se usa el mouse
+let huboArrastre = false; // para no tomar el final de un arrastre como clic
+
+// Lugar del puntero en la hoja, en pulgadas.
+function puntoEnHoja({ clientX, clientY }) {
+  const hoja = hojaNumero(hojaActiva).getBoundingClientRect();
+  return {
+    x: (clientX - hoja.left) / hoja.width * 8.5,
+    y: (clientY - hoja.top) / hoja.height * 11,
+  };
+}
+
+// Sigue el puntero hasta que lo sueltas y avisa de cada movimiento.
+function arrastrar(evento, alMover) {
+  if (evento.button !== 0) return;
+  const elemento = evento.currentTarget;
+  const { pointerId } = evento;
+  const origen = puntoEnHoja(evento);
+  elemento.setPointerCapture(pointerId);
+
+  const mover = (movimiento) => {
+    if (movimiento.pointerId !== pointerId) return;
+    // Ignora el temblor de un clic normal.
+    const { clientX, clientY } = movimiento;
+    if (!huboArrastre && Math.hypot(clientX - evento.clientX, clientY - evento.clientY) < 4) return;
+    huboArrastre = true;
+    alMover(puntoEnHoja(movimiento), origen);
+    programarGuardado();
+  };
+  const terminar = (final) => {
+    if (final.pointerId !== pointerId) return;
+    elemento.removeEventListener("pointermove", mover);
+    elemento.removeEventListener("pointerup", terminar);
+    elemento.removeEventListener("pointercancel", terminar);
+  };
+  elemento.addEventListener("pointermove", mover);
+  elemento.addEventListener("pointerup", terminar);
+  elemento.addEventListener("pointercancel", terminar);
+}
+
+const dibujoSticker = ({ dibujo, alto = 100 }) =>
+  `<svg viewBox="0 0 100 ${alto}" aria-hidden="true"><g class="contorno">${dibujo}</g>${dibujo}</svg>`;
+
+const capaStickers = (numero) => hojaNumero(numero).querySelector(".stickers");
+const datosStickerActivo = () => estado.stickers[hojaActiva][stickerActivo];
+
+// Mantiene el sticker completo dentro de su zona, también si está girado.
+function limitarSticker(sticker) {
+  const { minimo, maximo } = TAMANO_STICKER;
+  const { izquierda, derecha, arriba, abajo } = ZONA_STICKERS;
+  const entre = (valor, desde, hasta) => Math.min(Math.max(valor, desde), hasta);
+  sticker.tamano = entre(sticker.tamano, minimo, maximo);
+
+  // Mitad del ancho y del alto que ocupa ya girado.
+  const ancho = sticker.tamano / 2;
+  const alto = ancho * (STICKERS[sticker.tipo].alto ?? 100) / 100;
+  const giro = sticker.giro * Math.PI / 180;
+  const [seno, coseno] = [Math.abs(Math.sin(giro)), Math.abs(Math.cos(giro))];
+  const mitadX = ancho * coseno + alto * seno;
+  const mitadY = ancho * seno + alto * coseno;
+  sticker.x = entre(sticker.x, izquierda + mitadX, derecha - mitadX);
+  sticker.y = entre(sticker.y, arriba + mitadY, abajo - mitadY);
+}
+
+function colocarSticker(elemento, sticker) {
+  limitarSticker(sticker);
+  const alto = sticker.tamano * (STICKERS[sticker.tipo].alto ?? 100) / 100;
+  elemento.style.width = `${sticker.tamano}in`;
+  elemento.style.height = `${alto}in`;
+  elemento.style.left = `${sticker.x - sticker.tamano / 2}in`;
+  elemento.style.top = `${sticker.y - alto / 2}in`;
+  elemento.style.transform = `rotate(${sticker.giro}deg)`;
+}
+
+function dibujarStickers(numero) {
+  capaStickers(numero).replaceChildren(...estado.stickers[numero].map((sticker, i) => {
+    const elemento = crear("button", "sticker");
+    elemento.type = "button";
+    elemento.setAttribute("aria-label", `Sticker: ${STICKERS[sticker.tipo].nombre}`);
+    elemento.innerHTML = dibujoSticker(STICKERS[sticker.tipo]);
+    const asa = crear("span", "sticker-asa");
+    elemento.append(asa);
+    colocarSticker(elemento, sticker);
+
+    elemento.addEventListener("click", () => elegirSticker(i));
+    elemento.addEventListener("pointerdown", (evento) => arrastrarSticker(evento, i));
+    elemento.addEventListener("keydown", (evento) => teclaEnSticker(evento));
+    asa.addEventListener("pointerdown", (evento) => arrastrarAsa(evento, elemento, sticker));
+    return elemento;
+  }));
+}
+
+function elegirSticker(indice) {
+  stickerActivo = indice;
+  [...capaStickers(hojaActiva).children].forEach((elemento, i) => {
+    elemento.classList.toggle("elegido", i === indice);
+  });
+  buscar("controles-sticker").hidden = indice < 0;
+  if (indice >= 0) actualizarControlesSticker();
+}
+
+function actualizarControlesSticker() {
+  const { tamano, giro } = datosStickerActivo();
+  buscar("sticker-tamano").value = tamano;
+  buscar("sticker-giro").value = giro;
+}
+
+// Se llama después de cambiar los datos del sticker elegido.
+function refrescarSticker() {
+  colocarSticker(capaStickers(hojaActiva).children[stickerActivo], datosStickerActivo());
+  actualizarControlesSticker();
+}
+
+function agregarSticker(tipo) {
+  const lista = estado.stickers[hojaActiva];
+  // Un poco corrido cada vez, para que no caigan uno encima del otro.
+  lista.push({
+    tipo,
+    x: 4.25 + (lista.length % 5 - 2) * 0.6,
+    y: 2.6 + (lista.length % 3) * 0.4,
+    tamano: TAMANO_STICKER.inicial,
+    giro: 0,
+  });
+  dibujarStickers(hojaActiva);
+  elegirSticker(lista.length - 1);
+  programarGuardado();
+  // En celular la lista queda lejos de la hoja: sube para verlo.
+  if (PANTALLA_CHICA.matches) buscar("escenario").scrollIntoView({ block: "start" });
+}
+
+function borrarSticker() {
+  estado.stickers[hojaActiva].splice(stickerActivo, 1);
+  dibujarStickers(hojaActiva);
+  elegirSticker(-1);
+  programarGuardado();
+}
+
+function arrastrarSticker(evento, indice) {
+  // Con el dedo hay que elegirlo antes; si no, se desliza la página.
+  if (usandoDedo && indice !== stickerActivo) return;
+  elegirSticker(indice);
+  const sticker = datosStickerActivo();
+  const inicio = { x: sticker.x, y: sticker.y };
+  arrastrar(evento, (punto, origen) => {
+    sticker.x = inicio.x + punto.x - origen.x;
+    sticker.y = inicio.y + punto.y - origen.y;
+    refrescarSticker();
+  });
+}
+
+// El círculo gira el sticker y cambia su tamaño al mismo tiempo.
+function arrastrarAsa(evento, elemento, sticker) {
+  evento.stopPropagation(); // que no se mueva también el sticker
+  const { tamano, giro } = sticker;
+  const desdeCentro = ({ x, y }) => ({
+    distancia: Math.hypot(x - sticker.x, y - sticker.y),
+    angulo: Math.atan2(y - sticker.y, x - sticker.x) * 180 / Math.PI,
+  });
+  const inicio = desdeCentro(puntoEnHoja(evento));
+  arrastrar(evento, (punto) => {
+    const { distancia, angulo } = desdeCentro(punto);
+    sticker.tamano = tamano * distancia / inicio.distancia;
+    // Deja el giro siempre entre -180 y 180.
+    sticker.giro = ((giro + angulo - inicio.angulo + 540) % 360 + 360) % 360 - 180;
+    refrescarSticker();
+  });
+}
+
+function teclaEnSticker(evento) {
+  const paso = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[evento.key];
+  if (stickerActivo < 0) return;
+  if (evento.key === "Delete") {
+    borrarSticker();
+  } else if (paso) {
+    evento.preventDefault(); // que no se deslice la página
+    datosStickerActivo().x += paso[0];
+    datosStickerActivo().y += paso[1];
+    refrescarSticker();
+    programarGuardado();
+  }
+}
+
+function crearListaStickers() {
+  Object.entries(STICKERS).forEach(([tipo, sticker]) => {
+    const boton = crear("button");
+    boton.type = "button";
+    boton.setAttribute("aria-label", `Agregar ${sticker.nombre.toLowerCase()}`);
+    boton.innerHTML = dibujoSticker(sticker);
+    boton.addEventListener("click", () => agregarSticker(tipo));
+    buscar("lista-stickers").append(boton);
+  });
+}
+
+/* =========================================================
+   10. COLORES Y LETRAS
    ========================================================= */
 function crearOpciones(lista, tipo, opciones) {
   Object.entries(opciones).forEach(([clave, nombre]) => {
@@ -605,7 +917,7 @@ function crearOpciones(lista, tipo, opciones) {
 }
 
 /* =========================================================
-   10. AUTOGUARDADO en IndexedDB, un almacén dentro de tu navegador
+   11. AUTOGUARDADO en IndexedDB, un almacén dentro de tu navegador
    ========================================================= */
 const ESPERA_GUARDADO = 500; // milisegundos sin cambios antes de guardar
 
@@ -718,7 +1030,7 @@ function guardarPendiente() {
 }
 
 /* =========================================================
-   11. PANEL Y VISTA PREVIA
+   12. PANEL Y VISTA PREVIA
    ========================================================= */
 function crearListaHojas() {
   NOMBRES_HOJAS.forEach((nombre, i) => {
@@ -795,6 +1107,8 @@ function actualizarControlesFoto() {
 function mostrarHoja(numero) {
   hojaActiva = numero;
   espacioActivo = 0;
+  dejarDeMoverFoto();
+  elegirSticker(-1);
 
   [...buscar("hojas").children].forEach((hoja, i) => {
     hoja.classList.toggle("activa", i === numero);
@@ -830,7 +1144,7 @@ function ajustarEscala() {
 }
 
 /* =========================================================
-   12. CREAR EL PDF
+   13. CREAR EL PDF
    ========================================================= */
 // Espera a que estén listas las letras y las fotos. Si algo tarda más
 // de 10 segundos (por ejemplo, sin internet), continúa de todos modos.
@@ -862,7 +1176,7 @@ function imprimir() {
 }
 
 /* =========================================================
-   13. TIPO DE EQUIPO
+   14. TIPO DE EQUIPO
    ========================================================= */
 function tipoDeEquipo() {
   const { userAgent, maxTouchPoints } = navigator;
@@ -896,7 +1210,7 @@ function adaptarTextos() {
 }
 
 /* =========================================================
-   14. INICIO
+   15. INICIO
    ========================================================= */
 buscar("hojas").append(crearPortada(), ...MESES.map((_, mes) => crearMes(mes)));
 crearListaHojas();
@@ -904,6 +1218,7 @@ crearListaIconos();
 crearListaResaltes();
 crearListaDisenos();
 crearListaEspacios();
+crearListaStickers();
 crearOpciones("lista-temas", "tema", TEMAS);
 crearOpciones("lista-letras", "letra", LETRAS);
 mostrarHoja(0);
@@ -939,6 +1254,38 @@ buscar("btn-confirmar-quitar").addEventListener("click", quitarFoto);
 ["control-zoom", "control-x", "control-y"].forEach((id) => {
   buscar(id).addEventListener("input", moverFoto);
 });
+
+const { minimo, maximo } = TAMANO_STICKER;
+Object.assign(buscar("sticker-tamano"), { min: minimo, max: maximo });
+buscar("sticker-tamano").addEventListener("input", (evento) => {
+  datosStickerActivo().tamano = Number(evento.target.value);
+  refrescarSticker();
+  programarGuardado();
+});
+buscar("sticker-giro").addEventListener("input", (evento) => {
+  datosStickerActivo().giro = Number(evento.target.value);
+  refrescarSticker();
+  programarGuardado();
+});
+buscar("btn-borrar-sticker").addEventListener("click", borrarSticker);
+buscar("btn-listo-sticker").addEventListener("click", () => elegirSticker(-1));
+
+// "true" al final: esto se revisa antes que los clics de cada elemento.
+document.addEventListener("pointerdown", (evento) => {
+  usandoDedo = evento.pointerType !== "mouse";
+  huboArrastre = false;
+}, true);
+document.addEventListener("click", (evento) => {
+  // detail es 0 cuando el clic viene del teclado.
+  if (huboArrastre && evento.detail) {
+    evento.stopPropagation();
+    huboArrastre = false;
+    return;
+  }
+  // Un clic en otra parte suelta lo que estaba elegido.
+  if (!evento.target.closest(".sticker, #lista-stickers, #controles-sticker")) elegirSticker(-1);
+  if (!evento.target.closest(".foto.moviendo")) dejarDeMoverFoto();
+}, true);
 
 buscar("form-dia").addEventListener("submit", guardarDia);
 buscar("btn-borrar-dia").addEventListener("click", borrarDia);
